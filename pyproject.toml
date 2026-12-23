@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "batchproof"
+version = "0.1.0"
+description = "Verify batch outcomes before AI agents report success"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+keywords = ["agents", "verification", "reconciliation", "llm"]
+
+[project.urls]
+Repository = "https://github.com/vjyavatar/batchproof"
+
+[project.scripts]
+batchproof = "batchproof:main"
+
+[tool.setuptools]
+py-modules = ["batchproof"]
