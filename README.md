@@ -1,5 +1,7 @@
 # BatchProof
 
+[Download the latest release](https://github.com/vjyavatar/batchproof/releases/latest) · [Automated tests](https://github.com/vjyavatar/batchproof/actions)
+
 **Your AI says it sent 100 messages. The database has 100 rows. Why are only 96 verified?**
 
 One message appears twice. Another failed. One is pending. One is missing.
@@ -52,6 +54,20 @@ assert report["review"] == {"order-7": "conflict"}
 ```
 
 The reader must return a list of all matching final records, including duplicates. Use a current-state view for event logs. Missing, pending and unavailable reads get up to three attempts by default. Verified records, duplicates, invalid responses, scope errors and conflicts stop immediately for that ID. No writes are retried. Set timeouts on your reader.
+
+## Verify OpenBusinessGuard imports
+
+Keep a trusted JSON list of normalized events before ingestion. Compare it with your local [OpenBusinessGuard](https://github.com/vjyavatar/openbusinessguard) events database after the import.
+
+```sh
+batchproof-obg expected.json --db merchant.db
+```
+
+Use [this sample manifest](examples/events.json) for the exact format. Supported events are payment.succeeded, payment.refunded and order.created. Amounts are integer minor units. Refund amounts represent cumulative snapshots. Supply the original occurred timestamp in Unix seconds.
+
+The adapter opens SQLite read-only and compares all eight fields by immutable event ID. It checks **record persistence only**. A previous identical ingestion passes. It cannot prove a specific worker wrote the record, detect other IDs outside the manifest, verify provider settlement, or establish that a customer received a refund. Run it as a separate gate after ingestion. It does not change OpenBusinessGuard or contact providers.
+
+To reproduce integration tests, place OpenBusinessGuard v0.8.0 on PYTHONPATH and run `python -m unittest -v`. CI checks out the exact upstream revision and requires the engine import.
 
 ## SQLite and CI
 

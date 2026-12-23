@@ -1,0 +1,2 @@
+include examples/events.json
+include test_batchproof.py test_obg.py
