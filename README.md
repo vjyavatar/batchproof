@@ -1,5 +1,7 @@
 # BatchProof
 
+[Try the interactive demo](https://batchproof.onrender.com/) · [Watch the 24-second walkthrough](https://batchproof.onrender.com/BatchProof-Short.mp4)
+
 [Download the latest release](https://github.com/vjyavatar/batchproof/releases/latest) · [Automated tests](https://github.com/vjyavatar/batchproof/actions)
 
 **Your AI says it sent 100 messages. The database has 100 rows. Why are only 96 verified?**
