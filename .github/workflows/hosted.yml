@@ -1,0 +1,24 @@
+name: Hosted MCP
+on:
+  push:
+    paths: ['hosted/**', '.github/workflows/hosted.yml']
+  pull_request:
+    paths: ['hosted/**', '.github/workflows/hosted.yml']
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - working-directory: hosted
+        run: |
+          pip install -r requirements.txt
+          python server.py &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8766/healthz
+          python smoke.py

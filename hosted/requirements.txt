@@ -1,0 +1,3 @@
+batchproof==0.3.1
+openbusinessguard==0.8.0
+mcp==1.29.0
