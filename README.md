@@ -12,7 +12,7 @@ Python 3.10+ · MIT · No runtime dependencies · Optional local model
 ## Try the failure in 30 seconds
 
 ```sh
-python -m pip install git+https://github.com/vjyavatar/batchproof.git
+python -m pip install batchproof
 batchproof --demo
 ```
 
@@ -31,6 +31,44 @@ The demo creates an in-memory SQLite database with synthetic outcomes. Expect ex
   }
 }
 ```
+
+## Agent integrations in 0.3.0
+
+Install one extra on Python 3.12. Use a separate environment per framework if their dependencies conflict.
+
+```sh
+python -m pip install "batchproof[mcp]"
+# From a source checkout, in a fresh working directory:
+python examples/demo_db.py
+batchproof-mcp goals.json --db demo.db
+```
+
+The last command starts a local stdio MCP server. Configure your client with command **batchproof-mcp** and arguments **/absolute/path/goals.json**, **--db**, **/absolute/path/demo.db**. Call **verify_batch** with an empty object. The demo returns REVIEW with 96 verified records. To exercise an actual MCP client from the checkout run `python check_adapter.py mcp` instead of launching the server manually.
+
+For a framework, install the matching extra (openai, langchain or crewai). Pass the returned tool in your agent's tools list.
+
+```python
+from batchproof_tools import openai_tool, langchain_tool, crewai_tool
+tools = [openai_tool("goals.json", "demo.db")]
+# Or substitute langchain_tool or crewai_tool above.
+```
+
+All four use the generic outcomes schema below. The host fixes the manifest at startup. Each call reads SQLite afresh and returns counts without IDs. Keep files outside the agent's write permissions. Only your application should decide whether to display success. Use the CLI exit code independently, since a model can ignore a tool. No model API calls are required for the tool tests.
+
+## JavaScript SDK and interactive demo
+
+Install from a tagged GitHub release with `npm install github:vjyavatar/batchproof#v0.3.0`. Node 20+ or a modern browser can import the ES module. Use flat JSON with safe integers. Retry delay is in milliseconds.
+
+```js
+import {verify} from "@vjyavatar/batchproof"
+const goals = [{run:"batch1", id:"m1", state:"sent"}]
+const records = [{run:"batch1", id:"m1", state:"failed"}]
+const result = await verify(goals, (run,id) =>
+  records.filter(row => row.run === run && row.id === id))
+console.log(result.review) // {m1: "conflict"}
+```
+
+From a checkout run `python -m http.server 8080 --bind 127.0.0.1 --directory docs` and open http://127.0.0.1:8080 to simulate delayed and conflicting records. All sample data stays in your browser.
 
 ## Connect an agent
 

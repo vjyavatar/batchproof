@@ -1,0 +1,11 @@
+{
+  "name": "@vjyavatar/batchproof",
+  "version": "0.3.0",
+  "description": "Read-only batch verification for JavaScript agents",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./docs/batchproof.js",
+  "files": ["docs/batchproof.js"],
+  "scripts": {"test": "node --test test_js.mjs"},
+  "repository": "github:vjyavatar/batchproof"
+}

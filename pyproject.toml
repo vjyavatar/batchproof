@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "batchproof"
-version = "0.2.0"
+version = "0.3.0"
 description = "Verify batch outcomes before AI agents report success"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -17,6 +17,13 @@ Repository = "https://github.com/vjyavatar/batchproof"
 [project.scripts]
 batchproof = "batchproof:main"
 batchproof-obg = "batchproof_obg:main"
+batchproof-mcp = "batchproof_tools:main"
 
 [tool.setuptools]
-py-modules = ["batchproof", "batchproof_obg"]
+py-modules = ["batchproof", "batchproof_obg", "batchproof_tools"]
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.20,<2"]
+openai = ["openai-agents>=0.29,<1"]
+langchain = ["langchain-core>=1,<2"]
+crewai = ["crewai>=1.15,<2"]

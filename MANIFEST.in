@@ -1,2 +1,3 @@
 include examples/events.json
 include test_batchproof.py test_obg.py
+include examples/demo_db.py check_adapter.py test_tools.py

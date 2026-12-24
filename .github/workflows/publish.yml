@@ -1,11 +1,21 @@
 name: Publish verified release to PyPI
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_sha == github.sha &&
+       github.event.workflow_run.display_title == 'Release BatchProof v0.3.0'))
     environment: pypi
     permissions:
       contents: read
@@ -17,8 +27,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then test "$tag" = v0.3.0; fi
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir dist
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir dist --pattern '*.whl' --pattern '*.tar.gz' --pattern SHA256SUMS
           cd dist
           sha256sum -c SHA256SUMS
           rm SHA256SUMS
