@@ -13,9 +13,9 @@ async def invoke(name):
     if name == "crewai":
         return bp.crewai_tool(*args).run()
     if name == "openai":
-        from agents import RunContextWrapper
+        from agents.tool_context import ToolContext
         tool = bp.openai_tool(*args)
-        return await tool.on_invoke_tool(RunContextWrapper(context=None), "{}")
+        return await tool.on_invoke_tool(ToolContext(context=None, tool_name=tool.name, tool_call_id="check1", tool_arguments="{}"), "{}")
     if name == "mcp":
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
