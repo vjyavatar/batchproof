@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "batchproof"
-version = "0.3.0"
+version = "0.3.1"
 description = "Verify batch outcomes before AI agents report success"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,6 +12,7 @@ license = "MIT"
 keywords = ["agents", "verification", "reconciliation", "llm"]
 
 [project.urls]
+Homepage = "https://batchproof.celesys.ai/"
 Repository = "https://github.com/vjyavatar/batchproof"
 
 [project.scripts]
