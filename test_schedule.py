@@ -18,6 +18,7 @@ from batchproof_schedule import (
 
 ROOT = Path(__file__).resolve().parent
 DASHBOARD = ROOT / "docs" / "applications" / "dashboard"
+HAS_DASHBOARD = (DASHBOARD / "index.html").is_file()
 
 
 def _fixture(tmp: Path):
@@ -142,6 +143,7 @@ class DailyTokenUsageDashboardTests(unittest.TestCase):
         self.assertFalse(DAILY_TOKEN_USAGE["model_reported_usage"])
         self.assertTrue(DAILY_TOKEN_USAGE["schedule_optional"])
 
+    @unittest.skipUnless(HAS_DASHBOARD, "dashboard docs are not copied into the installed-package suite")
     def test_dashboard_shows_daily_usage_and_keeps_recorded_20_order_traces(self):
         html = (DASHBOARD / "index.html").read_text(encoding="utf8")
         template = (DASHBOARD / "template.html").read_text(encoding="utf8")
