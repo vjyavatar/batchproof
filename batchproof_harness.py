@@ -11,6 +11,12 @@ from pathlib import Path
 import batchproof
 from batchproof_agents import BatchProofAgentOrchestrator, list_agents, list_traces
 from batchproof_eval import run_evaluations
+from batchproof_schedule import (
+    disable_daily_schedule,
+    enable_daily_schedule,
+    load_schedule,
+    run_scheduled,
+)
 
 
 def _demo_fixture(tmp: Path) -> tuple[list[dict], Path, dict[str, str]]:
@@ -40,6 +46,11 @@ def main(argv=None) -> int:
     p.add_argument("--trace-dir", default="traces", help="Directory to write/read JSON traces")
     p.add_argument("--request-id", default=None, help="Request ID for trace correlation")
     p.add_argument("--max-cycles", type=int, default=2)
+    p.add_argument("--schedule-file", default=".batchproof-schedule.json", help="Optional daily-schedule config path")
+    p.add_argument("--schedule-status", action="store_true", help="Show whether the optional daily schedule is on")
+    p.add_argument("--enable-daily-schedule", action="store_true", help="Turn the optional daily schedule on")
+    p.add_argument("--disable-daily-schedule", action="store_true", help="Turn the optional daily schedule off")
+    p.add_argument("--run-scheduled", action="store_true", help="Run once if the optional daily schedule is enabled")
     args = p.parse_args(argv)
 
     if args.list_agents:
@@ -47,6 +58,39 @@ def main(argv=None) -> int:
         return 0
     if args.list_traces:
         print(json.dumps({"traces": list_traces(args.trace_dir)}, indent=2))
+        return 0
+    if args.schedule_status:
+        print(json.dumps({"schedule": load_schedule(args.schedule_file)}, indent=2))
+        return 0
+    if args.enable_daily_schedule:
+        print(json.dumps({"schedule": enable_daily_schedule(args.schedule_file, max_cycles=args.max_cycles)}, indent=2))
+        return 0
+    if args.disable_daily_schedule:
+        print(json.dumps({"schedule": disable_daily_schedule(args.schedule_file)}, indent=2))
+        return 0
+    if args.run_scheduled:
+        try:
+            if args.demo:
+                with tempfile.TemporaryDirectory() as tmp:
+                    result = run_scheduled(
+                        schedule_file=args.schedule_file,
+                        demo=True,
+                        trace_dir=args.trace_dir,
+                        request_id=args.request_id,
+                        demo_fixture=_demo_fixture(Path(tmp)),
+                    )
+            else:
+                result = run_scheduled(
+                    schedule_file=args.schedule_file,
+                    manifest=args.manifest,
+                    db_path=args.db,
+                    trace_dir=args.trace_dir,
+                    request_id=args.request_id,
+                )
+        except ValueError as exc:
+            print(json.dumps({"error": str(exc)}, indent=2))
+            return 2
+        print(json.dumps(result, indent=2))
         return 0
 
     output = {}

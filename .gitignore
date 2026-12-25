@@ -4,4 +4,5 @@ dist/
 build/
 .venv/
 *.db
+.batchproof-schedule.json
 spring-ai/target/
