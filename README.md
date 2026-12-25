@@ -75,7 +75,7 @@ All four use the generic outcomes schema below. The host fixes the manifest at s
 
 ## JavaScript SDK and interactive demo
 
-Install from a tagged GitHub release with `npm install github:vjyavatar/batchproof#v0.3.1`. Node 20+ or a modern browser can import the ES module. Use flat JSON with safe integers. Retry delay is in milliseconds.
+Install from a tagged GitHub release with `npm install github:vjyavatar/batchproof#v0.3.2`. Node 20+ or a modern browser can import the ES module. Use flat JSON with safe integers. Retry delay is in milliseconds.
 
 ```js
 import {verify} from "@vjyavatar/batchproof"

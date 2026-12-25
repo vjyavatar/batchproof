@@ -1,6 +1,6 @@
 {
   "name": "@vjyavatar/batchproof",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "homepage": "https://batchproof.celesys.ai/",
   "description": "Read-only batch verification for JavaScript agents",
   "license": "MIT",
