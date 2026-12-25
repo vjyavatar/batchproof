@@ -1,0 +1,38 @@
+name: Public MCP verification and registry
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [server.json, .github/workflows/registry.yml]
+permissions:
+  contents: read
+jobs:
+  public-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install mcp==1.29.0
+      - run: |
+          curl -fsSL --retry 3 --retry-all-errors --max-time 100 https://batchproof-mcp.onrender.com/healthz
+          python hosted/smoke.py https://batchproof-mcp.onrender.com/mcp
+  registry:
+    needs: public-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          curl -fsSL https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz -o pub.tgz
+          echo "19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821  pub.tgz" | sha256sum -c -
+          tar xzf pub.tgz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.vjyavatar/batchproof",
+  "title": "BatchProof",
+  "description": "Check anonymous batch indices and try synthetic BatchProof and OpenBusinessGuard scenarios.",
+  "repository": {
+    "url": "https://github.com/vjyavatar/batchproof",
+    "source": "github"
+  },
+  "version": "0.3.1",
+  "websiteUrl": "https://batchproof.celesys.ai",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://batchproof-mcp.onrender.com/mcp"
+    }
+  ]
+}
