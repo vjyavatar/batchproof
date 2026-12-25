@@ -25,8 +25,11 @@ async def invoke(name):
             async with ClientSession(*streams) as client:
                 await client.initialize()
                 tools = (await client.list_tools()).tools
-                assert [t.name for t in tools] == ["verify_batch"]
-                assert not tools[0].inputSchema.get("properties")
+                names = [t.name for t in tools]
+                assert "verify_batch" in names
+                assert set(names) == {"verify_batch", "list_agents", "run_agent_team"}
+                verify_tool = next(t for t in tools if t.name == "verify_batch")
+                assert not verify_tool.inputSchema.get("properties")
                 result = await client.call_tool("verify_batch", {})
                 assert not result.isError
                 return result.content[0].text
