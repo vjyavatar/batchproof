@@ -53,8 +53,22 @@ def main():
     parser.add_argument("--db", required=True)
     args = parser.parse_args()
     from mcp.server.fastmcp import FastMCP
+    from batchproof_agents import BatchProofAgentOrchestrator, list_agents as bp_list_agents
     server = FastMCP("BatchProof")
     server.add_tool(bind(args.manifest, args.db))
+
+    def list_agents() -> str:
+        """List all literal runtime BatchProof agents."""
+        return json.dumps(bp_list_agents())
+
+    def run_agent_team() -> str:
+        """Run the 7-agent read-only verification loop and return the structured trace."""
+        goals = loads(Path(args.manifest).read_text(encoding="utf8"))
+        trace = BatchProofAgentOrchestrator(max_cycles=2).run(goals=goals, db_path=args.db)
+        return json.dumps(trace)
+
+    server.add_tool(list_agents)
+    server.add_tool(run_agent_team)
     server.run(transport="stdio")
 
 

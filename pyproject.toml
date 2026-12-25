@@ -19,9 +19,10 @@ Repository = "https://github.com/vjyavatar/batchproof"
 batchproof = "batchproof:main"
 batchproof-obg = "batchproof_obg:main"
 batchproof-mcp = "batchproof_tools:main"
+batchproof-harness = "batchproof_harness:main"
 
 [tool.setuptools]
-py-modules = ["batchproof", "batchproof_obg", "batchproof_tools"]
+py-modules = ["batchproof", "batchproof_obg", "batchproof_tools", "batchproof_ai_gateway", "batchproof_agents", "batchproof_eval", "batchproof_harness"]
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.20,<2"]

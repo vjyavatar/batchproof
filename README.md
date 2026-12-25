@@ -188,3 +188,9 @@ Add `--model MODEL_NAME` to a database check with a locally installed Ollama mod
 Run `python -m unittest -v` from a checkout. Useful contributions include read-only adapters, anonymized examples of false completion, and tests for delayed or conflicting evidence. Include a failing fixture and expected decision. Never post customer data or credentials.
 
 Background reading includes [False Success in LLM Agents](https://arxiv.org/abs/2606.09863) and [OverclaimBench](https://arxiv.org/abs/2609.20812). The demo measures a constructed failure case, not model accuracy.
+
+## Runtime agents and business dashboard
+
+Seven literal agents run on demand: Review lead, Business analyst, Guardrails reviewer, Developer, Harness engineer, QA engineer, and Evaluator. They are not a background schedule. Run them with the batchproof-harness command, or call list_agents and run_agent_team on the local MCP server.
+
+The recorded tau-bench retail dashboard is at [docs/applications/dashboard/index.html](docs/applications/dashboard/index.html). It shows the saved traces in docs/applications/dashboard/traces/. The applications-page team walkthrough is still an educational replay.

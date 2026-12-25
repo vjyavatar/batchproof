@@ -155,27 +155,19 @@ def demo():
         return verify(goals, sqlite_reader(db), delay=0)
 
 
-def local_planner(model):
-    """Ask a local Ollama model to prioritize opaque indices only."""
-    from urllib.request import ProxyHandler, build_opener, Request, HTTPRedirectHandler
+def local_planner(model, gateway=None):
+    """Ask a local Ollama model via AIGateway to prioritize opaque indices only."""
+    from batchproof_ai_gateway import AIGateway
 
-    class NoRedirect(HTTPRedirectHandler):
-        def redirect_request(self, *args):
-            return None
-
-    opener = build_opener(ProxyHandler({}), NoRedirect())
+    gw = gateway or AIGateway(allowed_models=(model,), allow_ollama=True)
 
     def plan(pending):
         keys = list(pending)
         prompt = ("Order retry indices by likelihood of quick resolution. "
                   "Return only JSON with key order and every zero-based index "
                   "exactly once. Observations: " + json.dumps(list(pending.values())))
-        body = json.dumps(dict(model=model, prompt=prompt, stream=False,
-                               format="json")).encode()
-        request = Request("http://127.0.0.1:11434/api/generate", body,
-                          {"Content-Type": "application/json"})
-        with opener.open(request, timeout=10) as response:
-            order = loads(loads(response.read(65536))["response"])["order"]
+        res = gw.invoke(model=model, prompt=prompt, purpose="retry_order", json_format=True, timeout=10)
+        order = loads(res["text"])["order"]
         if (type(order) is not list or any(type(i) is not int for i in order)
                 or sorted(order) != list(range(len(keys)))):
             raise ValueError("invalid priority list")
