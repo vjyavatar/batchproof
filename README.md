@@ -133,6 +133,21 @@ batchproof goals.json --db fulfillment.db --rounds 3
 
 Exit 0 means verified, 1 means review, 2 means configuration or input error. Database query errors produce unavailable observations. Treat **any nonzero exit** as a stop. Reports contain IDs and status history, so keep them private.
 
+## Catch changes during retries
+
+The SQLite CLI, bound tools and OpenBusinessGuard import check re-read every
+target in one fresh read transaction before reporting success. An incomplete
+or unavailable snapshot blocks success. This adds one lookup per target.
+A final read cannot prevent a change after the snapshot.
+
+Custom Python readers opt in with `verify(goals, read, final_snapshot=snapshot)`.
+The callback receives the run and a tuple of all IDs. Return a dict with
+exactly those IDs mapped to lists of rows from a single consistent view.
+Use empty lists for missing IDs. In JavaScript pass the option `finalSnapshot`
+and return a Map. Without a callback a custom reader retains polling semantics.
+Provide a trusted snapshot reader, since the library cannot enforce isolation
+inside a caller-provided adapter.
+
 ## Optional AI scheduling
 
 Add `--model MODEL_NAME` to a database check with a locally installed Ollama model. When multiple IDs need another read, the model receives an ordered list of status labels and can prioritize indices. Invalid replies or connection failures revert to the original order. Python callers can supply `planner(status_by_id) -> list[str]` to reorder retries. This is experimental. Default scheduling is deterministic and avoids inference latency.
@@ -140,7 +155,7 @@ Add `--model MODEL_NAME` to a database check with a locally installed Ollama mod
 ## Limits
 
 - Evidence must be trustworthy. A fabricated manifest, reused run ID or stale source can give false assurance. The supplied goals define coverage. Unrequested IDs are outside scope.
-- Each check observes one point in time. There is no cross-record snapshot, proof of causality or guarantee against later changes.
+- Each check observes one point in time. Custom readers without a snapshot can observe different moments. There is no proof of causality or guarantee against later changes.
 - Use flat strings, integers and booleans. SQLite stores booleans as integers, so use 0/1 goals there. Additional observed fields are ignored for equality but must have supported types. The reserved state pending cannot be a goal.
 - This early release checks structured outcomes. It cannot assess the quality of free-form work or enforce a gate if your application ignores its result.
 

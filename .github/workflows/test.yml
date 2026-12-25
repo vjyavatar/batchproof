@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: vjyavatar/openbusinessguard
-          ref: 085bf7298213eaa753d04811c6b5cf6a80f5aebb
+          ref: 302fbeae5217abc3663b9772c1f56d85b119e5d6
           path: upstream
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -28,6 +28,21 @@ jobs:
           cp -r test_*.py examples "$RUNNER_TEMP/suite"
           cd "$RUNNER_TEMP/suite"
           python -m unittest -v
+  commerce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: vjyavatar/openbusinessguard
+          ref: 302fbeae5217abc3663b9772c1f56d85b119e5d6
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install mcp==1.29.0
+      - run: PYTHONPATH="$PWD/upstream" python -m unittest discover -s qa -v
   adapters:
     runs-on: ubuntu-latest
     strategy:
@@ -61,7 +76,7 @@ jobs:
           python check_ui.py
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [verify, adapters, javascript]
+    needs: [verify, adapters, javascript, commerce]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -23,3 +23,12 @@ test("only retry uncertain reads, including special keys",async()=>{
   assert.deepEqual(report.history.a,["verified"])
   assert.deepEqual(report.history[b.id],["unavailable","pending","verified"])
 })
+test("a final snapshot checks every target and fails closed",async()=>{
+  const b={...goal,id:"b"}
+  const read=(_,id)=>[{...goal,id}]
+  const result=await verify([goal,b],read,{finalSnapshot:()=>new Map([["a",[goal,goal]],["b",[b]]])})
+  assert.equal(result.review.a,"duplicate")
+  for(const finalSnapshot of [()=>new Map(),()=>{throw Error("offline")}]){
+    assert.equal((await verify([goal],read,{finalSnapshot})).status,"REVIEW")
+  }
+})

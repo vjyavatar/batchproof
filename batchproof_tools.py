@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from batchproof import loads, sqlite_reader, verify
+from batchproof import sqlite_snapshot, loads, sqlite_reader, verify
 
 
 def bind(manifest, database):
@@ -21,7 +21,8 @@ def bind(manifest, database):
                 db.execute("PRAGMA trusted_schema=OFF")
                 db.execute("PRAGMA query_only=ON")
                 db.execute("SELECT run,id,state FROM outcomes LIMIT 0")
-                report = verify(goals, sqlite_reader(db))
+                read = sqlite_reader(db)
+                report = verify(goals, read, final_snapshot=sqlite_snapshot(db, read))
             return json.dumps(dict(status=report["status"], total=report["total"],
                                    verified=report["verified"],
                                    issues=dict(Counter(report["review"].values()))))

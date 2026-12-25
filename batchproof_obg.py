@@ -6,7 +6,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from batchproof import loads, verify
+from batchproof import sqlite_snapshot, loads, verify
 
 SOURCES = {"payment.succeeded": "payments", "payment.refunded": "payments",
            "order.created": "orders"}
@@ -47,7 +47,7 @@ def check(events, database, *, rounds=3):
             return [dict(row, run="obg-events", state="stored")
                     for row in db.execute(query, (key,))]
 
-        report = verify(goals, read, rounds=rounds)
+        report = verify(goals, read, rounds=rounds, final_snapshot=sqlite_snapshot(db, read))
         report["scope"] = "obg_event_persistence"
         return report
 

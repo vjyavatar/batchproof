@@ -52,7 +52,7 @@ def compare(goal, rows):
     return "pending" if actual["state"] == "pending" else "conflict"
 
 
-def verify(goals, read, *, rounds=3, delay=0.1, planner=None):
+def verify(goals, read, *, rounds=3, delay=0.1, planner=None, final_snapshot=None):
     """read(run, id) returns all matching rows. planner may reorder retries."""
     if type(goals) is not list or not goals:
         raise ValueError("provide a nonempty manifest")
@@ -66,6 +66,7 @@ def verify(goals, read, *, rounds=3, delay=0.1, planner=None):
         targets[goal["id"]] = goal.copy()
     if len({g["run"] for g in targets.values()}) != 1:
         raise ValueError("use one run per manifest")
+    goals_run = next(iter(targets.values()))["run"]
     history = {key: [] for key in targets}
     queue = list(targets)
     fallbacks = 0
@@ -93,10 +94,34 @@ def verify(goals, read, *, rounds=3, delay=0.1, planner=None):
         queue = retry
         if not queue:
             break
+    # Never allow a second look to erase a known conflict.
+    if final_snapshot is not None and all(h[-1] == "verified" for h in history.values()):
+        try:
+            snapshot = final_snapshot(goals_run, tuple(targets))
+            if type(snapshot) is not dict or set(snapshot) != set(targets):
+                raise ValueError("incomplete final snapshot")
+            results = {key: compare(goal, snapshot[key]) for key, goal in targets.items()}
+        except Exception:
+            results = dict.fromkeys(targets, "unavailable")
+        for key, result in results.items():
+            history[key].append(result)
     review = {k: h[-1] for k, h in history.items() if h[-1] != "verified"}
     return dict(status="REVIEW" if review else "VERIFIED",
                 total=len(targets), verified=len(targets)-len(review),
                 review=review, history=history, planner_fallbacks=fallbacks)
+
+
+def sqlite_snapshot(db, read):
+    """Create a point-in-time checker on a dedicated SQLite connection."""
+    def snapshot(run, ids):
+        if db.in_transaction:
+            raise ValueError("snapshot requires a fresh transaction")
+        db.execute("BEGIN")
+        try:
+            return {key: read(run, key) for key in ids}
+        finally:
+            db.execute("ROLLBACK")
+    return snapshot
 
 
 def sqlite_reader(db):
@@ -161,7 +186,11 @@ def main():
             goals = loads(Path(args.manifest).read_text(encoding="utf8"))
             db = sqlite3.connect(Path(args.db).resolve().as_uri()+"?mode=ro", uri=True)
             try:
-                report = verify(goals, sqlite_reader(db), rounds=args.rounds,
+                db.execute("PRAGMA trusted_schema=OFF")
+                db.execute("PRAGMA query_only=ON")
+                read = sqlite_reader(db)
+                report = verify(goals, read, rounds=args.rounds,
+                                final_snapshot=sqlite_snapshot(db, read),
                                 planner=local_planner(args.model) if args.model else None)
             finally:
                 db.close()

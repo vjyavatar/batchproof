@@ -19,7 +19,7 @@ function compare(goal, rows) {
   return row.state === "pending" ? "pending" : "conflict"
 }
 
-export async function verify(goals, read, {rounds=3, delay=100}={}) {
+export async function verify(goals, read, {rounds=3, delay=100, finalSnapshot}={}) {
   if (!Array.isArray(goals) || !goals.length || !Number.isInteger(rounds) ||
       rounds < 1 || rounds > 10 || !Number.isFinite(delay) || delay < 0 || delay > 60000)
     throw new TypeError("Invalid manifest or retry limits")
@@ -31,6 +31,7 @@ export async function verify(goals, read, {rounds=3, delay=100}={}) {
     history[goal.id] = []
     queue.push({...goal})
   }
+  const targets = queue.slice()
   const total = queue.length
   for (let i=0; i<rounds && queue.length; i++) {
     if (i && delay) await new Promise(resolve => setTimeout(resolve, delay * 2**Math.min(i-1,3)))
@@ -45,6 +46,19 @@ export async function verify(goals, read, {rounds=3, delay=100}={}) {
       if (["missing","pending","unavailable"].includes(result)) next.push(goal)
     }
     queue = next
+  }
+  if (finalSnapshot !== undefined && !Object.keys(review).length) {
+    let checks
+    try {
+      const rows = await finalSnapshot(targets[0].run, targets.map(t=>t.id))
+      if (!(rows instanceof Map) || rows.size !== total || targets.some(t=>!rows.has(t.id)))
+        throw new Error("Incomplete snapshot")
+      checks = targets.map(t=>compare(t,rows.get(t.id)))
+    } catch { checks = targets.map(()=>"unavailable") }
+    targets.forEach(({id},i)=>{
+      history[id].push(checks[i])
+      if (checks[i] !== "verified") review[id]=checks[i]
+    })
   }
   const verified = total - Object.keys(review).length
   return {status:verified === total ? "VERIFIED":"REVIEW", total, verified, review, history}
