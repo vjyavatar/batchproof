@@ -1,5 +1,7 @@
 # BatchProof
 
+[Java 21 + Spring AI quickstart](https://github.com/vjyavatar/batchproof/tree/main/spring-ai) · Run four checkout scenarios locally with both Python MCP servers. No API key required.
+
 [Try the interactive demo](https://batchproof.celesys.ai/) · [Watch the 24-second walkthrough](https://batchproof.celesys.ai/BatchProof-Short.mp4)
 
 [Download the latest release](https://github.com/vjyavatar/batchproof/releases/latest) · [Automated tests](https://github.com/vjyavatar/batchproof/actions)
