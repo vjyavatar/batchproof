@@ -4,3 +4,4 @@ dist/
 build/
 .venv/
 *.db
+spring-ai/target/
