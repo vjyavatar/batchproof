@@ -34,6 +34,20 @@ The demo creates an in-memory SQLite database with synthetic outcomes. Expect ex
 }
 ```
 
+## Try the public MCP server
+
+Add `https://batchproof-mcp.onrender.com/mcp` as a **Streamable HTTP** server in your MCP client. No API key. The free host can take about a minute to wake. [Check availability](https://batchproof-mcp.onrender.com/healthz) or [try the browser demo](https://batchproof.celesys.ai/#mcp).
+
+| Ask your assistant | Expected result |
+| --- | --- |
+| Call `check_batch_indices` with expected_count 4 and completed [1,2,2,4]. | 2 is duplicated and 3 is missing. |
+| Compare `batchproof_demo` scenarios mixed and updated. | 96 then 97 verified, without resending. |
+| Call `openbusinessguard_demo` with scenario amount_mismatch. | A synthetic 1,200-cent order and 900-cent payment disagree. |
+
+This shared public sandbox accepts sample scenarios and anonymous positions only. Never send private identifiers, secrets or transaction data. A list check cannot establish real delivery. Use the local server for private work.
+
+[BatchProof source](https://github.com/vjyavatar/batchproof) · [OpenBusinessGuard source](https://github.com/vjyavatar/openbusinessguard)
+
 ## Agent integrations in 0.3.0
 
 Install one extra on Python 3.12. Use a separate environment per framework if their dependencies conflict.

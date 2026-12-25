@@ -8,4 +8,11 @@ with sync_playwright() as p:
    page.locator('#recheck' if selector=='recheck' else f'[data-case={selector}]').click(timeout=2500)
    assert page.locator('#count').inner_text()==f'{n} / 100 verified'
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  page.get_by_text('Connect MCP ↓').click()
+  assert page.locator('#endpoint').inner_text()=='https://batchproof-mcp.onrender.com/mcp'
+  page.context.grant_permissions(['clipboard-read','clipboard-write'])
+  for selector,source in [('copyurl','endpoint'),('copyprompt','prompt')]:
+   page.locator('#'+selector).click()
+   page.wait_for_function("id=>document.getElementById(id).textContent.includes('Copied')",arg=selector,timeout=4000)
+   assert page.evaluate("navigator.clipboard.readText()")==page.locator('#'+source).text_content()
   print(width,'ok')
