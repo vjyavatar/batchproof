@@ -148,6 +148,28 @@ and return a Map. Without a callback a custom reader retains polling semantics.
 Provide a trusted snapshot reader, since the library cannot enforce isolation
 inside a caller-provided adapter.
 
+### Python verification metrics
+
+The Python report includes a separate `metrics` object with aggregate counts
+and a fixed snapshot label. It excludes IDs, row contents and exception text.
+The complete report still includes private per-ID history. No telemetry is sent.
+
+```python
+report = verify(goals, read, final_snapshot=snapshot)
+print(report["metrics"])
+# Two targets, one retry and a late duplicate at the final check
+# {'poll_rounds': 2, 'poll_reads': 3, 'retry_reads': 1,
+#  'final_snapshot': 'review', 'snapshot_checked': 2}
+```
+
+`poll_reads` counts all reader calls, including failures. `retry_reads` counts
+the calls after round one. Neither includes the snapshot. `snapshot_checked`
+counts targets compared in a complete final snapshot. The outcome is
+`disabled` without a callback, `skipped` for unresolved polling results,
+`unavailable` for an exception or malformed snapshot envelope, `review` for
+a nonmatching row set, or `verified` if every target passed. Use the top-level
+`status` for the release decision.
+
 ## Optional AI scheduling
 
 Add `--model MODEL_NAME` to a database check with a locally installed Ollama model. When multiple IDs need another read, the model receives an ordered list of status labels and can prioritize indices. Invalid replies or connection failures revert to the original order. Python callers can supply `planner(status_by_id) -> list[str]` to reorder retries. This is experimental. Default scheduling is deterministic and avoids inference latency.

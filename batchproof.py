@@ -70,6 +70,7 @@ def verify(goals, read, *, rounds=3, delay=0.1, planner=None, final_snapshot=Non
     history = {key: [] for key in targets}
     queue = list(targets)
     fallbacks = 0
+    poll_reads = 0
     for step in range(rounds):
         if step:
             if planner and len(queue) > 1:
@@ -81,6 +82,7 @@ def verify(goals, read, *, rounds=3, delay=0.1, planner=None, final_snapshot=Non
                 except Exception:
                     fallbacks += 1
             time.sleep(delay * 2 ** min(step - 1, 3))
+        poll_reads += len(queue)
         retry = []
         for key in queue:
             goal = targets[key]
@@ -94,6 +96,8 @@ def verify(goals, read, *, rounds=3, delay=0.1, planner=None, final_snapshot=Non
         queue = retry
         if not queue:
             break
+    snapshot_state = "disabled" if final_snapshot is None else "skipped"
+    snapshot_checked = 0
     # Never allow a second look to erase a known conflict.
     if final_snapshot is not None and all(h[-1] == "verified" for h in history.values()):
         try:
@@ -102,13 +106,21 @@ def verify(goals, read, *, rounds=3, delay=0.1, planner=None, final_snapshot=Non
                 raise ValueError("incomplete final snapshot")
             results = {key: compare(goal, snapshot[key]) for key, goal in targets.items()}
         except Exception:
+            snapshot_state = "unavailable"
             results = dict.fromkeys(targets, "unavailable")
+        else:
+            snapshot_checked = len(results)
+            snapshot_state = "verified" if all(r == "verified" for r in results.values()) else "review"
         for key, result in results.items():
             history[key].append(result)
     review = {k: h[-1] for k, h in history.items() if h[-1] != "verified"}
     return dict(status="REVIEW" if review else "VERIFIED",
                 total=len(targets), verified=len(targets)-len(review),
-                review=review, history=history, planner_fallbacks=fallbacks)
+                review=review, history=history, planner_fallbacks=fallbacks,
+                metrics=dict(poll_rounds=step + 1, poll_reads=poll_reads,
+                             retry_reads=poll_reads - len(targets),
+                             final_snapshot=snapshot_state,
+                             snapshot_checked=snapshot_checked))
 
 
 def sqlite_snapshot(db, read):
