@@ -191,6 +191,45 @@ Background reading includes [False Success in LLM Agents](https://arxiv.org/abs/
 
 ## Runtime agents and business dashboard
 
-Seven literal agents run on demand: Review lead, Business analyst, Guardrails reviewer, Developer, Harness engineer, QA engineer, and Evaluator. They are not a background schedule. Run them with the batchproof-harness command, or call list_agents and run_agent_team on the local MCP server.
+Seven literal agents run on demand: Review lead, Business analyst, Guardrails reviewer, Developer, Harness engineer, QA engineer, and Evaluator. Installing BatchProof does not start a background service, and the default remains on-demand. Run them with the batchproof-harness command, or call list_agents and run_agent_team on the local MCP server.
 
-The recorded tau-bench retail dashboard is at [docs/applications/dashboard/index.html](docs/applications/dashboard/index.html). It shows the saved traces in docs/applications/dashboard/traces/. The applications-page team walkthrough is still an educational replay.
+An optional daily schedule is available and stays **off** unless you turn it on. It does not change the default max_cycles of 2 (hard cap 5). Scheduled runs stay read-only, make no network calls by default, and never dispatch money.
+
+```sh
+# Check status (off until you enable it)
+batchproof-harness --schedule-status
+
+# Turn the optional daily schedule on
+batchproof-harness --enable-daily-schedule
+
+# Cron or a copied GitHub Actions job can then invoke one run.
+# If the schedule is still off, --run-scheduled skips and writes nothing.
+batchproof-harness --run-scheduled --manifest goals.json --db fulfillment.db --trace-dir traces
+
+# Turn it off again
+batchproof-harness --disable-daily-schedule
+```
+
+Example crontab entry (runs only after you enable the schedule):
+
+```cron
+15 6 * * * cd /path/to/project && batchproof-harness --run-scheduled --manifest goals.json --db fulfillment.db --trace-dir traces
+```
+
+Example GitHub Actions job you can copy into your own workflow. Do not add this unless you want daily runs:
+
+```yaml
+on:
+  schedule:
+    - cron: "15 6 * * *"
+jobs:
+  daily-batchproof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install batchproof
+      - run: batchproof-harness --enable-daily-schedule
+      - run: batchproof-harness --run-scheduled --manifest goals.json --db fulfillment.db --trace-dir traces
+```
+
+The recorded tau-bench retail dashboard is at [docs/applications/dashboard/index.html](docs/applications/dashboard/index.html). It shows the saved 20-order traces in docs/applications/dashboard/traces/, plus a daily token-usage section for a measured 1,000-order run. Those token counts are character estimates, `max(1, (len(text)+3)//4)`, on the deterministic route, not model-reported paid-model usage. The applications-page team walkthrough is still an educational replay.

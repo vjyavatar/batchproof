@@ -52,6 +52,7 @@ pre{background:#080e1a;border:1px solid var(--border);border-radius:8px;padding:
 <div class="wrap">
   <div class="notice" id="noticeBox"></div>
   <div class="kpis" id="kpis"></div>
+  <section id="dailyUsageSection"><div class="sec-head"><h2>Daily token usage (optional schedule)</h2><span class="badge b-warn">Schedule off unless you enable it</span></div><p class="sub">Measured combined run on 1,000 tau-bench retail orders. Token counts are character estimates, max(1, (len(text)+3)//4), on the deterministic route, not model-reported paid-model usage. The daily schedule is optional and off unless you turn it on.</p><div class="tbl-wrap"><table><thead><tr><th>App</th><th>Gateway calls</th><th>Cache</th><th>Estimated input tokens</th><th>Estimated output tokens</th><th>Estimated cost</th></tr></thead><tbody><tr><td>BatchProof</td><td>4</td><td>1 hit, 3 misses</td><td>91</td><td>31</td><td>$0</td></tr><tr><td>OpenBusinessGuard</td><td>4</td><td>2 hits</td><td>94</td><td>42</td><td>$0</td></tr><tr><td>Both apps, one daily run</td><td>8</td><td>—</td><td colspan="2">258 combined estimated tokens</td><td>$0</td></tr></tbody></table></div><div id="dailyUsageBox"></div></section>
   <section><div class="sec-head"><h2>1. Real Business Requests &amp; Retail Orders (tau-bench)</h2><div class="filters"><button class="fbtn active" data-of="all">All 20 Orders</button><button class="fbtn" data-of="issues">Flagged Only (4)</button><button class="fbtn" data-of="clean">Clean Only (16)</button></div></div><div class="tbl-wrap"><table id="ordersTbl"></table></div></section>
   <section><div class="sec-head"><h2>2. All Literal Runtime Agents (BatchProof + OpenBusinessGuard)</h2><div class="filters"><button class="fbtn active" data-af="all">All 14 Agents</button><button class="fbtn" data-af="batchproof">BatchProof (7)</button><button class="fbtn" data-af="openbusinessguard">OpenBusinessGuard (7)</button></div></div><div class="tbl-wrap"><table id="agentsTbl"></table></div></section>
   <section><div class="sec-head"><h2>3. Agent Execution Trace &amp; Handoffs</h2><div class="filters"><button class="fbtn active" data-tf="openbusinessguard">OpenBusinessGuard Trace</button><button class="fbtn" data-tf="batchproof">BatchProof Trace</button></div></div><div class="tbl-wrap"><table id="traceTbl"></table></div></section>
@@ -66,13 +67,37 @@ var D = JSON.parse(document.getElementById("DASH_DATA").textContent);
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
 var obgT = D.traces.openbusinessguard, bpT = D.traces.batchproof;
 document.getElementById("subTitle").textContent = "BatchProof + OpenBusinessGuard • Live Runtime Traces, Real Retail Requests & Audit Trail • Generated " + D.generated_at;
-document.getElementById("noticeBox").innerHTML = "<strong>Runtime Truthfulness:</strong> Every row below comes directly from recorded Python runtime traces (<code>" + esc(obgT.run_id) + "</code> and <code>" + esc(bpT.run_id) + "</code>) executed on 20 real retail orders from <code>sierra-research/tau-bench</code>. Requests that did not run never appear here. The static browser story in <code>batchproof/docs/applications/team.js</code> is separate educational UI.";
+document.getElementById("noticeBox").innerHTML = "<strong>Runtime Truthfulness:</strong> The order, agent, and trace rows come directly from recorded Python runtime traces (<code>" + esc(obgT.run_id) + "</code> and <code>" + esc(bpT.run_id) + "</code>) executed on 20 real retail orders from <code>sierra-research/tau-bench</code>. Requests that did not run never appear here. The daily token-usage section is a separate measured 1,000-order run, labeled as character estimates. The static browser story in <code>batchproof/docs/applications/team.js</code> is separate educational UI.";
 var totalCacheHits = obgT.inference_economics.cache_hits + bpT.inference_economics.cache_hits;
 var totalCalls = obgT.inference_economics.calls + bpT.inference_economics.calls;
 var totalCost = (obgT.inference_economics.estimated_cost_usd + bpT.inference_economics.estimated_cost_usd).toFixed(6);
 var allGuardsOk = obgT.guardrails.all_passed && bpT.guardrails.all_passed;
 var kpis = [["Real Orders Checked", D.orders.length, "tau-bench retail sample"],["OBG Incidents Detected", obgT.final_verdict.open_incidents + " / 4", "0 false positives"],["BatchProof Verified", bpT.final_verdict.verified + " / " + bpT.final_verdict.total, "4 delivery faults caught"],["Runtime Agents Run", D.agents.filter(function(a){return a.executed;}).length + " / " + D.agents.length, "7 BP + 7 OBG"],["Guardrails & Money Gate", allGuardsOk ? "100% PASS" : "ALERT", "0 unapproved dispatches"],["AI Gateway Cache / Cost", totalCacheHits + "/" + totalCalls + " hits", "$" + totalCost + " USD"]];
 document.getElementById("kpis").innerHTML = kpis.map(function(k){return '<div class="kpi"><div class="lbl">'+esc(k[0])+'</div><div class="val">'+esc(k[1])+'</div><div class="hint">'+esc(k[2])+'</div></div>';}).join("");
+(function renderDailyUsage(){
+  var u = D.daily_token_usage;
+  var box = document.getElementById("dailyUsageBox");
+  if (!u) { box.innerHTML = "<p class=\"sub\">Daily token usage figures are not in this dashboard file.</p>"; return; }
+  var bp = u.batchproof, obg = u.openbusinessguard;
+  box.innerHTML = '<p class="sub">'+esc(u.note)+'</p>'
+    + '<div class="grid-2" style="margin-top:12px">'
+    + '<div class="card"><h3>BatchProof · 1,000 orders</h3>'
+    + '<div class="kv"><span>Gateway calls</span><strong>'+bp.gateway_calls+' ('+bp.cache_hits+' hit, '+bp.cache_misses+' misses)</strong></div>'
+    + '<div class="kv"><span>Estimated input / output tokens</span><strong>'+bp.estimated_input_tokens+' / '+bp.estimated_output_tokens+'</strong></div>'
+    + '<div class="kv"><span>Estimated cost</span><strong>$'+bp.estimated_cost_usd+'</strong></div></div>'
+    + '<div class="card"><h3>OpenBusinessGuard · 1,000 orders</h3>'
+    + '<div class="kv"><span>Gateway calls</span><strong>'+obg.gateway_calls+' ('+obg.cache_hits+' hits)</strong></div>'
+    + '<div class="kv"><span>Estimated input / output tokens</span><strong>'+obg.estimated_input_tokens+' / '+obg.estimated_output_tokens+'</strong></div>'
+    + '<div class="kv"><span>Estimated cost</span><strong>$'+obg.estimated_cost_usd+'</strong></div></div>'
+    + '</div>'
+    + '<div class="card" style="margin-top:12px"><h3>One optional daily run of both apps</h3>'
+    + '<div class="kv"><span>Combined estimated tokens</span><strong>'+u.combined_estimated_tokens+'</strong></div>'
+    + '<div class="kv"><span>How tokens were counted</span><strong>'+esc(u.token_method)+'</strong></div>'
+    + '<div class="kv"><span>Route</span><strong>'+esc(u.route)+' · not model-reported paid-model usage</strong></div>'
+    + '<div class="kv"><span>Daily schedule</span><strong>Optional · default '+esc(u.schedule_default)+'</strong></div>'
+    + '<p class="sub" style="margin-top:10px">Turn it on with <code>batchproof-harness --enable-daily-schedule</code>, then run <code>batchproof-harness --run-scheduled --manifest goals.json --db fulfillment.db</code> from cron or GitHub Actions. Installing BatchProof does not start a background service.</p>'
+    + '</div>';
+})();
 function renderOrders(filter){
   var rows = D.orders.filter(function(o){return filter==="all" ? true : filter==="issues" ? (o.obg_rule!=="clean" || o.bp_status!=="verified") : (o.obg_rule==="clean" && o.bp_status==="verified");});
   document.getElementById("ordersTbl").innerHTML = "<thead><tr><th>Order ID</th><th>Customer</th><th>Items</th><th>Order USD</th><th>Paid USD</th><th>OBG Rule</th><th>BatchProof Delivery</th></tr></thead><tbody>" + rows.map(function(o){return "<tr><td><code>"+esc(o.order_id)+"</code></td><td>"+esc(o.user_id)+"</td><td>"+o.item_count+"</td><td>$"+o.order_usd.toFixed(2)+"</td><td>$"+o.paid_usd.toFixed(2)+"</td><td><span class=\"badge "+(o.obg_rule==="clean"?"b-ok":"b-err")+"\">"+esc(o.obg_rule)+"</span></td><td><span class=\"badge "+(o.bp_status==="verified"?"b-ok":"b-warn")+"\">"+esc(o.bp_status)+"</span></td></tr>";}).join("") + "</tbody>";
