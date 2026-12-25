@@ -1,0 +1,87 @@
+name: Maven Central
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Enter io.github.vjyavatar:commerce-review:0.1.0 to sign and publish permanently'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    if: github.repository == 'vjyavatar/batchproof' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Report presence only
+        id: check
+        env:
+          HAS_TOKEN: ${{ secrets.CENTRAL_USERNAME != '' && secrets.CENTRAL_PASSWORD != '' }}
+          HAS_SIGNER: ${{ secrets.MAVEN_GPG_KEY != '' && secrets.MAVEN_GPG_PASSPHRASE != '' }}
+        run: |
+          ready=false
+          if [[ "$HAS_TOKEN" == true && "$HAS_SIGNER" == true ]]; then
+            ready=true
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          echo "Central token pair configured: $HAS_TOKEN" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Signing key and passphrase configured: $HAS_SIGNER" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$ready" != true ]]; then
+            echo "::error::Missing Central or signing secrets. See spring-ai/PUBLISH.md."
+            exit 1
+          fi
+
+  publish:
+    needs: readiness
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'vjyavatar/batchproof' &&
+      needs.readiness.outputs.ready == 'true' &&
+      inputs.confirmation == 'io.github.vjyavatar:commerce-review:0.1.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency: commerce-review-central
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+      - name: Verify coordinates, tests and packaging before accessing release credentials
+        working-directory: spring-ai
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          project = ET.parse('pom.xml')
+          gav = ':'.join(project.findtext('{*}' + key) for key in ('groupId','artifactId','version'))
+          if gav != 'io.github.vjyavatar:commerce-review:0.1.0':
+              raise SystemExit('Review the intended release coordinates first')
+          PY
+          mvn -B -ntp -DfailIfNoTests=true clean verify
+          base=target/commerce-review-0.1.0
+          for suffix in '' -exec -javadoc -sources; do test -s "$base$suffix.jar"; done
+          jar tf "$base.jar" > target/thin-files
+          grep -Fx 'ai/celesys/CommerceReview.class' target/thin-files
+          if grep -Eq '^(BOOT-INF/|application.properties$)' target/thin-files; then exit 1; fi
+          jar tf "$base-exec.jar" > target/exec-files
+          grep -Fx 'BOOT-INF/classes/application.properties' target/exec-files
+      - name: Sign, deploy and wait for publication
+        working-directory: spring-ai
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn -B -ntp -Pcentral -DskipTests clean deploy

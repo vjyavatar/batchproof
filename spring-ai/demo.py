@@ -1,4 +1,6 @@
 """Exercise both installed Python MCP servers from the packaged Spring AI client."""
+import argparse
+import os
 import json
 from pathlib import Path
 import sqlite3
@@ -8,7 +10,7 @@ import time
 
 from obg.engine import Engine
 
-JAR = Path(__file__).resolve().parent / "target/commerce-review-0.1.0-SNAPSHOT.jar"
+JAR = Path(__file__).resolve().parent / "target/commerce-review-0.1.0-exec.jar"
 CASES = {
     "matched": "batch=VERIFIED coverage=FRESH active=0 result=NO_FLAGS",
     "wrong_amount": "batch=VERIFIED coverage=FRESH active=1 result=REVIEW",
@@ -39,11 +41,22 @@ def seed(path, case):
 
 
 if __name__ == "__main__":
-    for case, expected in CASES.items():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--watch", choices=CASES, help="Monitor one synthetic case for five minutes")
+    args = parser.parse_args()
+    env = dict(os.environ, COMMERCE_PASSES="60" if args.watch else "1")
+    if args.watch:
         with tempfile.TemporaryDirectory() as folder:
-            seed(Path(folder), case)
-            run = subprocess.run(["java", "-jar", str(JAR)], cwd=folder,
-                                 stdout=subprocess.PIPE, text=True, timeout=75)
-            print(case, run.stdout.strip(), flush=True)
-            if run.returncode or expected not in run.stdout.splitlines():
-                raise SystemExit(f"{case} expected {expected}")
+            seed(Path(folder), args.watch)
+            subprocess.run(["java", "-jar", str(JAR)], cwd=folder, env=env, check=True)
+    else:
+        # Evaluations stay offline even if the operator configured model routes.
+        env = {k: v for k, v in env.items() if not k.startswith("BATCHPROOF_AI_")}
+        for case, expected in CASES.items():
+            with tempfile.TemporaryDirectory() as folder:
+                seed(Path(folder), case)
+                run = subprocess.run(["java", "-jar", str(JAR)], cwd=folder, env=env,
+                                     stdout=subprocess.PIPE, text=True, timeout=75)
+                print(case, run.stdout.strip(), flush=True)
+                if run.returncode or expected not in run.stdout.splitlines():
+                    raise SystemExit(f"{case} expected {expected}")

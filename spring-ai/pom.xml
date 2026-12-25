@@ -6,19 +6,136 @@
     <version>3.5.16</version>
     <relativePath/>
   </parent>
-  <groupId>ai.celesys</groupId>
+  <groupId>io.github.vjyavatar</groupId>
   <artifactId>commerce-review</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
-  <properties><java.version>21</java.version></properties>
+  <version>0.1.0</version>
+  <name>Commerce Review</name>
+  <description>Read-only Spring AI MCP client for BatchProof and OpenBusinessGuard.</description>
+  <url>https://github.com/vjyavatar/batchproof/tree/main/spring-ai</url>
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://opensource.org/license/mit</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>vjyavatar</id>
+      <name>Vijay Dhulipala</name>
+      <url>https://github.com/vjyavatar</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/vjyavatar/batchproof.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/vjyavatar/batchproof.git</developerConnection>
+    <url>https://github.com/vjyavatar/batchproof</url>
+  </scm>
+  <properties>
+    <java.version>21</java.version>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>org.springframework.ai</groupId>
       <artifactId>spring-ai-starter-mcp-client</artifactId>
       <version>1.1.8</version>
     </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
-  <build><plugins><plugin>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-maven-plugin</artifactId>
-  </plugin></plugins></build>
+  <build>
+    <resources>
+      <resource><directory>src/main/resources</directory></resource>
+      <resource>
+        <directory>..</directory>
+        <includes><include>LICENSE</include></includes>
+        <targetPath>META-INF</targetPath>
+      </resource>
+    </resources>
+    <plugins>
+      <!-- Keep demo client startup configuration out of the dependency jar. -->
+      <plugin>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>default-jar</id>
+            <configuration>
+              <excludes><exclude>application.properties</exclude></excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>exec-input</id>
+            <phase>prepare-package</phase>
+            <goals><goal>jar</goal></goals>
+            <configuration><classifier>exec</classifier></configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration><classifier>exec</classifier></configuration>
+      </plugin>
+      <plugin>
+        <artifactId>maven-source-plugin</artifactId>
+        <version>3.3.1</version>
+        <executions>
+          <execution>
+            <id>sources</id>
+            <goals><goal>jar-no-fork</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>3.11.2</version>
+        <executions>
+          <execution>
+            <id>javadocs</id>
+            <goals><goal>jar</goal></goals>
+            <configuration><detectJavaApiLink>false</detectJavaApiLink></configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+  <profiles>
+    <profile>
+      <id>central</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <configuration>
+              <signer>bc</signer>
+              <bestPractices>true</bestPractices>
+            </configuration>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals><goal>sign</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>true</autoPublish>
+              <waitUntil>published</waitUntil>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

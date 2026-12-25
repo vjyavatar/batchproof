@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent monitor · Celesys</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142d43;--slate:#486075;--line:#d6e2eb;--paper:#f4f7fa;--sea:#006b60}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,main{max-width:1190px;margin:auto;padding:22px 28px}
+header,.between,.identity,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.between{justify-content:space-between}
+header{border-bottom:1px solid var(--line)}
+.identity{font-weight:750;letter-spacing:-.02em;font-size:18px}
+.identity svg{background:var(--ink);border-radius:11px;padding:7px}
+button,select{padding:9px 14px;color:var(--ink);background:white;border:1px solid #b9cddc;font:inherit;font-size:14px;font-weight:600;border-radius:9px;cursor:pointer}
+button:hover,select:hover{background:#e7f4f5}
+:focus-visible{outline:3px solid #008bcb;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.045em}
+h2{font-size:20px;letter-spacing:-.03em}
+h3{font-size:16px;letter-spacing:-.02em}
+.note,small{color:var(--slate);font-size:13px}
+.tag,th{font-size:11px;font-weight:750;letter-spacing:.09em;text-transform:uppercase}
+.badge{display:inline-flex;align-items:center;gap:7px;background:#e7eef6;color:#364f69;padding:4px 9px;border-radius:7px;font-size:12px;font-weight:720;max-width:100%;overflow-wrap:anywhere}
+.badge:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}
+.ok{color:#006050;background:#d1f7eb}.run{color:#154fa0;background:#e1efff}.warn{color:#764500;background:#ffedc4}.bad{color:#9e252c;background:#ffe2e2}
+#hero{margin:18px 0 24px;padding:24px 26px;border-radius:18px;color:#eef7ff;background:radial-gradient(ellipse at 100% 0,#185058,transparent 63%),#112a41}
+#hero .tag,#hero small{color:#b8d2df}#hero .tag{display:block;margin-bottom:7px}
+#master{font-size:19px;padding:6px 12px}
+#runId{font:15px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-top:22px;padding-top:18px;border-top:1px solid #426178}
+.stats strong{font-size:23px;letter-spacing:-.04em;overflow-wrap:anywhere}
+#agents{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0 24px}
+article,#log{border-radius:15px;background:white;border:1px solid var(--line);overflow:hidden}
+article{padding:17px}
+article .badge{margin:14px 0 8px}
+article .note{margin-top:8px}
+.meter{background:#edf3f7;height:5px;border-radius:5px;overflow:hidden}
+.meter div{height:100%;background:#00867b;border-radius:5px}
+#log>.between{padding:16px 18px}
+#tableBox{max-height:430px;overflow:auto;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}
+td,th{padding:12px 16px;text-align:left;border-bottom:1px solid #e6edf2}
+th{position:sticky;top:0;background:#edf3f7;color:#486075;z-index:1}
+td:nth-child(n+5),th:nth-child(n+5){text-align:right}
+td:nth-child(2){white-space:normal;overflow-wrap:anywhere;max-width:260px;font-family:monospace}
+tbody tr:hover{background:#f7fcfb}
+#empty{padding:32px 18px;text-align:center;color:var(--slate)}
+#notice{margin-top:8px;font-weight:600;color:#90311a}
+footer{padding:16px 0 30px}
+@media(max-width:950px){#agents,.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){header,main{padding:14px}#hero{padding:18px}.stats strong{font-size:20px}#agents{grid-template-columns:1fr;gap:8px}article{padding:12px 15px}article .badge{margin:8px 0}.identity{font-size:16px}.actions{gap:8px}#log>.between{padding:12px}.tag{font-size:10px}#runId{font-size:13px}#hero .between>div{max-width:100%}}
+</style>
+</head>
+<body>
+<header>
+ <div class="identity"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#81ebce" stroke-width="2" aria-hidden="true"><path d="M2 13h5l3-10 4 18 3-8h5"/></svg>Celesys <small>Spring AI</small></div>
+ <div class="actions"><span id="health" class="badge" role="status">Connecting</span><button id="pause">Pause updates</button></div>
+</header>
+<main>
+ <div class="between"><h1>Agent monitor</h1><p id="sync" class="note">Reading local events…</p></div>
+ <p id="notice" role="alert" hidden></p>
+ <section id="hero" aria-label="Latest run">
+  <div class="between">
+   <div><span class="tag">Master · latest run</span><span id="master" class="badge">Waiting</span></div>
+   <div><span class="tag">Run ID</span><div id="runId">—</div></div>
+  </div>
+  <div class="stats">
+   <div><span class="tag">Master time</span><strong id="duration">—</strong></div>
+   <div><span class="tag">Latest event</span><strong id="lastAt">—</strong></div>
+   <div><span class="tag">Agents reporting</span><strong id="reporting">—</strong></div>
+   <div><span class="tag">Advisor reservation</span><strong id="reserve">—</strong><br><small>USD held · actual spend unknown</small></div>
+  </div>
+ </section>
+ <div class="between"><h2>Agents in this run</h2><small>Latest status · bars compare reported durations</small></div>
+ <div id="agents"></div>
+ <section id="log">
+  <div class="between">
+   <div><h2>Event history</h2><p id="count" class="note">Newest first · up to 150 events</p></div>
+   <label>Filter <select id="filter"><option value="">All agents</option></select></label>
+  </div>
+  <div id="tableBox" role="region" aria-label="Scrollable event history" tabindex="0">
+   <table aria-label="Recent agent events">
+   <thead><tr><th>Local time</th><th>Run ID</th><th>Agent</th><th>Status</th><th>Time</th><th>Attempts</th><th>Reserved USD</th></tr></thead>
+   <tbody id="rows"></tbody>
+   </table>
+   <p id="empty">Waiting for the first event.</p>
+  </div>
+ </section>
+ <footer class="note">Local event feed · refreshes every second. Timings may overlap. Reservations are reported per event and may repeat. A completed check does not prove settlement or authorize a payment.</footer>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const names = ['BatchProof','OpenBusinessGuard','Guardrails','Advisor'];
+const descriptions = ['Batch verification','Business rules','Policy checks','Model advice'];
+const node = (tag,text,cls) => {
+ const el=document.createElement(tag);
+ if(text!=null) el.textContent=text;
+ if(cls) el.className=cls;
+ return el;
+};
+for(const name of ['Master',...names]) byId('filter').add(new Option(name,name));
+let events=[], snapshot='', paused=false, received=null, pending=null;
+const clock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function time(value){
+ if(!value) return '—';
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?value:clock.format(date);
+}
+function tone(status){
+ if(['VERIFIED','NO_FLAGS','OK','SUCCESS','PASSED','ALLOWED','FEED LIVE','APPROVED','COMPLETED','ADVISORY'].includes(status)) return 'ok';
+ if(['REVIEW','BLOCKED','DENIED','LIMIT','SKIPPED','BUDGET_LIMIT'].includes(status)) return 'warn';
+ if(['ERROR','FAILED','OFFLINE','TIMEOUT','UNAVAILABLE','INTERRUPTED','INVALID_CONFIG'].includes(status)) return 'bad';
+ if(['STARTED','RUNNING','RETRY'].includes(status)) return 'run';
+ return '';
+}
+function badge(el,status){
+ el.textContent=status.replaceAll('_',' ');
+ el.className='badge '+tone(status);
+}
+function money(ev){
+ return ev?'$'+(ev.reservedMicros/1e6).toFixed(6):'—';
+}
+function duration(ev){
+ return ev&&ev.status!=='STARTED'?ev.ms.toLocaleString()+' ms':'—';
+}
+function renderHistory(){
+ const filter=byId('filter').value;
+ const rows=events.filter(e=>!filter||filter===e.agent).reverse();
+ const body=document.createDocumentFragment();
+ for(const ev of rows){
+  const tr=node('tr');
+  const when=node('td',time(ev.at));when.title=ev.at;
+  const status=node('td'),label=node('span');
+  badge(label,ev.status);status.append(label);
+  tr.append(when,node('td',ev.run),node('td',ev.agent),status,node('td',duration(ev)),node('td',ev.agent==='Advisor'?ev.attempts:'—'),node('td',ev.agent==='Advisor'?money(ev):'—'));
+  body.append(tr);
+ }
+ byId('rows').replaceChildren(body);
+ byId('empty').hidden=rows.length!==0;
+ byId('empty').textContent=events.length?'No recent events for this agent.':'Waiting for the first event.';
+ byId('count').textContent=rows.length+' of '+events.length+' events · newest first';
+}
+function render(){
+ const last=events.at(-1);
+ const run=events.filter(e=>e.run===last?.run);
+ const latest=new Map(run.map(ev=>[ev.agent,ev]));
+ const master=latest.get('Master');
+ badge(byId('master'),master?.status||(last?'Awaiting Master':'Idle'));
+ byId('duration').textContent=duration(master);
+ byId('runId').textContent=last?.run||'—';
+ byId('lastAt').textContent=time(last?.at);
+ byId('reporting').textContent=last?names.filter(n=>latest.has(n)).length+' / 4':'—';
+ byId('reserve').textContent=money(latest.get('Advisor'));
+ const max=Math.max(1,...names.map(name=>latest.get(name)?.ms||0));
+ byId('agents').replaceChildren(...names.map((name,i)=>{
+  const e=latest.get(name),card=node('article'),row=node('div',null,'between');
+  const label=node('span');badge(label,e?.status||'Waiting');
+  row.append(label,node('b',duration(e)));
+  const track=node('div',null,'meter'),fill=node('div');
+  fill.style.width=(e&&e.status!=='STARTED'?100*e.ms/max:0)+'%';track.append(fill);
+  card.append(node('h3',name),node('small',descriptions[i]),row,track,
+   node('p',e?(name==='Advisor'?e.attempts+' attempt'+(e.attempts===1?'':'s')+' · ':'')+time(e.at):'No event for this run','note'));
+  return card;
+ }));
+ renderHistory();
+}
+function valid(ev){
+ return ev&&['run','agent','at','status'].every(k=>typeof ev[k]==='string'&&ev[k].length>0)
+  &&['ms','reservedMicros','attempts'].every(k=>Number.isFinite(ev[k])&&ev[k]>=0);
+}
+function health(status,message=''){
+ if(byId('health').textContent!==status) badge(byId('health'),status);
+ byId('notice').hidden=!message;
+ if(byId('notice').textContent!==message) byId('notice').textContent=message;
+ byId('sync').textContent=received?'Last sync · '+clock.format(received):'No successful sync yet';
+}
+async function poll(){
+ if(paused||pending)return;
+ const request=new AbortController();pending=request;
+ const timer=setTimeout(()=>request.abort(),3000);
+ try{
+  const response=await fetch('/events',{cache:'no-store',signal:request.signal});
+  if(!response.ok) throw Error('Connection failed');
+  const data=await response.json();
+  if(paused||pending!==request)return;
+  if(!Array.isArray(data)||!data.every(valid)) throw Error('Invalid data');
+  const next=JSON.stringify(data);
+  if(next!==snapshot){
+   events=data.slice(-150);snapshot=next;render();
+  }
+  received=new Date();
+  health(events.length?'FEED LIVE':'Idle');
+ }catch(error){
+  if(!paused&&pending===request) health('OFFLINE',received?'Feed unavailable. Showing the last received events.':'Cannot read the local event feed. Retrying automatically.');
+ }finally{
+  clearTimeout(timer);
+  if(pending===request)pending=null;
+ }
+}
+byId('filter').onchange=renderHistory;
+byId('pause').onclick=()=>{
+ paused=!paused;
+ byId('pause').textContent=paused?'Resume updates':'Pause updates';
+ if(paused){pending?.abort();pending=null;health('Paused')}
+ else{health('Connecting');poll()}
+};
+render();poll();setInterval(poll,1000);
+</script>
+</body>
+</html>

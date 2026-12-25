@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Bean;
 /** Synthetic demo. Report two independent signals, never authorize a payment. */
 @SpringBootApplication
 public class CommerceReview {
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new ObjectMapper().enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY, com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     public static void main(String[] args) {
         try (var context = SpringApplication.run(CommerceReview.class, args)) {
@@ -25,29 +25,25 @@ public class CommerceReview {
     @Bean
     ApplicationRunner review(List<McpSyncClient> clients) {
         return args -> {
-            var batch = read(clients, "verify_batch");
-            var shop = read(clients, "business_status");
-            var total = batch.path("total");
-            boolean complete = "VERIFIED".equals(batch.path("status").asText())
-                && total.isIntegralNumber() && total.asLong() > 0
-                && total.equals(batch.path("verified"))
-                && batch.path("issues").isObject() && batch.path("issues").isEmpty();
-            var incidents = shop.path("incidents");
-            if (!incidents.isArray()) throw new IllegalStateException("Missing incidents");
-            int active = 0;
-            for (var item : incidents) {
-                if (!"resolved".equals(item.path("state").asText())) active++;
+            int passes = Integer.parseInt(System.getenv().getOrDefault("COMMERCE_PASSES","1"));
+            if (passes < 1 || passes > 60) throw new IllegalArgumentException("Expected 1 to 60 passes");
+            try (var monitor = new Monitor()) {
+                if (passes > 1) {
+                    int port = monitor.start(Integer.parseInt(System.getenv().getOrDefault("COMMERCE_PORT","8766")));
+                    System.out.println("Monitor http://127.0.0.1:" + port + "/");
+                }
+                var master = new ReviewMaster(() -> read(clients,"verify_batch"),
+                    () -> read(clients,"business_status"), new ModelGateway(), monitor::record);
+                for (int i = 0; i < passes; i++) {
+                    var r = master.review();
+                    System.out.printf("batch=%s coverage=%s active=%d result=%s%n",
+                        r.batch(),r.coverage(),r.active(),r.result());
+                    System.out.printf("advisor=%s hint=%s attempts=%d reservedMicros=%d%n",
+                        r.advice().status(),r.advice().hint(),r.advice().attempts(),r.advice().reservedMicros());
+                    if (passes > 1) Thread.sleep(5000);
+                }
             }
-            boolean fresh = covered(shop, "payments") && covered(shop, "orders");
-            System.out.printf("batch=%s coverage=%s active=%d result=%s%n",
-                complete ? "VERIFIED" : "REVIEW", fresh ? "FRESH" : "UNKNOWN", active,
-                complete && fresh && active == 0 ? "NO_FLAGS" : "REVIEW");
         };
-    }
-
-    private static boolean covered(JsonNode shop, String name) {
-        var coverage = shop.path("sources").path(name).path("coverage_fresh");
-        return coverage.isBoolean() && coverage.booleanValue();
     }
 
     private static JsonNode read(List<McpSyncClient> clients, String name) throws Exception {

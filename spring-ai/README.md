@@ -9,7 +9,7 @@ Use JDK 21, Maven 3.9+, Python 3.12 and Git. In a fresh directory on Linux or ma
 ```sh
 git clone https://github.com/vjyavatar/batchproof.git
 git clone https://github.com/vjyavatar/openbusinessguard.git
-git -C openbusinessguard checkout fee5c5ce5af6c248a72d0018646f30c1af355a9b
+git -C openbusinessguard checkout b765ba079072e3f0e7774fce9377fee163b92626
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install './batchproof[mcp]' ./openbusinessguard

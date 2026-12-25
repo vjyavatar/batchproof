@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: vjyavatar/openbusinessguard
-          ref: fee5c5ce5af6c248a72d0018646f30c1af355a9b
+          ref: b765ba079072e3f0e7774fce9377fee163b92626
           path: upstream
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: vjyavatar/openbusinessguard
-          ref: fee5c5ce5af6c248a72d0018646f30c1af355a9b
+          ref: b765ba079072e3f0e7774fce9377fee163b92626
           path: upstream
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -108,7 +108,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: vjyavatar/openbusinessguard
-          ref: fee5c5ce5af6c248a72d0018646f30c1af355a9b
+          ref: b765ba079072e3f0e7774fce9377fee163b92626
           path: upstream
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -122,3 +122,20 @@ jobs:
       - run: python -m pip install '.[mcp]' ./upstream
       - run: mvn -B -ntp -f spring-ai/pom.xml package
       - run: python spring-ai/demo.py
+      - name: Verify Java distribution
+        working-directory: spring-ai/target
+        run: |
+          base=commerce-review-0.1.0
+          for suffix in '' -exec -javadoc -sources; do test -s "$base$suffix.jar"; done
+          jar tf "$base.jar" > thin-files
+          grep -Fx 'ai/celesys/ReviewMaster.class' thin-files
+          if grep -Eq '^(BOOT-INF/|application.properties$)' thin-files; then exit 1; fi
+          cp ../pom.xml "$base.pom"
+          sha256sum "$base"*.jar "$base.pom" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: commerce-review-0.1.0
+          path: |
+            spring-ai/target/commerce-review-*.jar
+            spring-ai/target/commerce-review-*.pom
+            spring-ai/target/SHA256SUMS
