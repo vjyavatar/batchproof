@@ -70,6 +70,7 @@ dialog{width:min(970px,97vw);max-height:94dvh;padding:0;border:0;border-radius:1
 <article><h2>How the apps work together</h2><p>Imagine a shop exports two records. BatchProof can check that both arrived unchanged in OpenBusinessGuard’s database. OpenBusinessGuard can still raise a warning because the amounts in those records disagree.</p><code>2 of 2 records stored ✓ &nbsp; · &nbsp; $12 order − $9 payment = $3 to investigate</code><p>The optional <a href="https://github.com/vjyavatar/batchproof/blob/main/batchproof_obg.py">read-only adapter</a> checks storage. The shop owner investigates the payment separately.</p></article>
 <details><summary>Run the real example with an AI assistant</summary><p>Model Context Protocol (MCP) lets a compatible assistant call a tool. Add the following public server to your client, then use the sample prompt. Use only sample data.</p><code>https://batchproof-mcp.onrender.com/mcp</code><code id="prompt"></code><p id="expect"></p></details>
 <article id="team">
+<div class="row"><a href="/architecture/batchproof/">BatchProof agent architecture →</a><a href="/architecture/openbusinessguard/">OpenBusinessGuard agent architecture →</a></div>
 <small class="tag">Engineering workflow · interactive example</small>
 <h2>How the agents work together</h2>
 <p>Follow a finding from the first report to a release decision. These are seven responsibilities in an on-demand review. One agent can cover several roles. This walkthrough uses fictional records and has no access to customer accounts.</p>
