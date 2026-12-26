@@ -16,3 +16,14 @@ with sync_playwright() as p:
    page.wait_for_function("id=>document.getElementById(id).textContent.includes('Copied')",arg=selector,timeout=4000)
    assert page.evaluate("navigator.clipboard.readText()")==page.locator('#'+source).text_content()
   print(width,'ok')
+  page.goto('http://127.0.0.1:8765/refunds/')
+  for answers,score in [([0,1,1],3),([1,0,0],0)]:
+   assert page.locator('#check').is_disabled()
+   for i,choice in enumerate(answers):
+    page.locator('#cases article').nth(i).locator('button').nth(choice).click()
+   page.locator('#check').click()
+   assert page.locator('#result').inner_text().startswith(f'{score} of 3')
+   assert page.locator('.answer').count()==3
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+   page.locator('#reset').click()
+  print(width,'refund challenge ok')

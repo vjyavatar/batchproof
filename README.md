@@ -1,5 +1,7 @@
 # BatchProof
 
+[Take the refund challenge](https://batchproof.celesys.ai/refunds/) · [Verify all three cases locally](spring-ai/README.md#refund-challenge)
+
 [Java 21 + Spring AI quickstart](https://github.com/vjyavatar/batchproof/tree/main/spring-ai) · Run four checkout scenarios with both Python MCP servers. [Watch local agent decisions](https://github.com/vjyavatar/batchproof/tree/main/spring-ai#live-monitor) or [configure optional model advice](spring-ai/GATEWAY.md). No API key required.
 
 [Try the interactive demo](https://batchproof.celesys.ai/) · [Watch the 24-second walkthrough](https://batchproof.celesys.ai/BatchProof-Short.mp4)

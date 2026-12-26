@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which refunds need review? · Commerce Review</title>
+<meta name="description" content="Three $80 checkouts. Every event was saved once. Decide which refunds need review, then verify the results with Spring AI and Python.">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;padding:0 5% 56px;background:#0d1926;color:#f8fbff;font:17px/1.55 system-ui}nav,.line,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}nav,footer{padding:22px 0;border-bottom:1px solid #334860}a{color:#85ecd2;text-underline-offset:4px}small,.label{font-size:13px;letter-spacing:.09em;text-transform:uppercase;font-weight:750;color:#8ad9ff}main{margin-top:38px}h1{font-size:clamp(36px,5vw,60px);line-height:1.05;letter-spacing:-.045em;margin:12px 0 18px}p{color:#ccd9e7;max-width:72ch}strong{color:white}section{padding:25px 0;border-top:1px solid #334860}#cases{display:grid;gap:13px;grid-template-columns:repeat(3,1fr);margin:25px 0}article{padding:20px 16px;border:1px solid #52647b;background:#15283b;border-radius:16px;display:flex;flex-direction:column;gap:12px}article:nth-child(2){background:#242644}article:nth-child(3){background:#292335}h2{font-size:26px;line-height:1.2;margin:0}article strong{font-size:30px;letter-spacing:-.035em}button{font:inherit;font-size:15px;color:inherit;padding:10px 14px;background:transparent;border:1px solid #8da6bd;border-radius:9px;cursor:pointer}button:hover{border-color:white}button[aria-pressed=true],#check{background:#94f5d3;color:#082237;font-weight:bold}#check:disabled{background:#344359;color:#ccdaed;cursor:default}article button:first-of-type{margin-top:auto}.answer{color:#ffe09b;margin:0}pre{overflow:auto;padding:17px;background:#050f1b;border-radius:12px;font:14px/1.7 monospace}#result{font-weight:bold;color:#ffe09b}footer{font-size:14px}button:focus-visible,a:focus-visible{outline:3px solid #ffca68;outline-offset:3px}@media(max-width:760px){#cases{grid-template-columns:1fr}article{gap:8px}nav{font-size:14px}main{margin-top:24px}}
+</style></head>
+<body>
+<nav><a href="/">← BatchProof</a><small>Commerce Review 0.1.0</small><a href="#run">Run locally ↓</a></nav>
+<main>
+<small>Refund challenge · Synthetic cases</small>
+<h1>Which refunds need review?</h1>
+<p>Each customer paid <strong>$80</strong>. Every event was saved exactly once. Each refund update reports the <strong>total refunded so far</strong> on that payment. Pick a decision for each case.</p>
+<div id="cases"></div>
+<div class="line"><button id="check" disabled>Check answers</button><span id="result" role="status">Choose all three to reveal results.</span><button id="reset">Reset</button></div>
+<p>These are recorded results from the released packages. Review means a person should investigate. No flags means these checks found no discrepancy. Neither result authorizes a refund.</p>
+<section id="run">
+<small>Reproduce the results</small>
+<h2>Check our work with Java and Python</h2>
+<p>Use Java 21, Python 3.12, Git and an active Python virtual environment. The <a href="https://github.com/vjyavatar/batchproof/blob/main/spring-ai/refunds.py">test script</a> downloads a checksum-checked executable from <a href="https://repo.maven.apache.org/maven2/io/github/vjyavatar/commerce-review/0.1.0/">Maven Central</a>. It runs two local MCP servers against temporary synthetic records. No model key or merchant login is needed.</p>
+<pre tabindex="0">git clone https://github.com/vjyavatar/batchproof.git
+cd batchproof
+python -m pip install "batchproof[mcp]==0.3.2" openbusinessguard==0.8.1
+python spring-ai/refunds.py</pre>
+<p>BatchProof verifies the receipt log. OpenBusinessGuard checks cancellations and refunds. Spring AI brings both results together.</p>
+<p><a href="https://github.com/vjyavatar/batchproof/issues/new">Report a different result</a> with your Java and Python versions, the case letter and the result. Please use synthetic data only.</p>
+</section>
+</main>
+<footer><strong>Useful? Star the project you tried.</strong><a href="https://github.com/vjyavatar/batchproof">☆ BatchProof</a><a href="https://github.com/vjyavatar/openbusinessguard">☆ OpenBusinessGuard</a></footer>
+<script>
+const scenarios=[
+ ['Cancelled order','$50 → $80',0,'The second update replaces the first total. The full $80 is accounted for.'],
+ ['Cancelled order','$50 only',1,'The cancellation has $30 outstanding. Check policy and pending refunds before taking action.'],
+ ['Active order','$90 total',1,'The reported refund exceeds the $80 capture by $10. Check the payment reference and currency.']
+];
+const labels=['No flags','Review'],cards=document.querySelector('#cases'),check=document.querySelector('#check'),result=document.querySelector('#result');
+let choices=[];
+function start(){
+ choices=[];cards.replaceChildren();check.disabled=true;result.textContent='Choose all three to reveal results.';
+ scenarios.forEach(([title,value],i)=>{
+  const card=document.createElement('article');
+  card.innerHTML='<small>Case '+ 'ABC'[i]+'</small><h2>'+title+'</h2><span>Refund updates</span><strong>'+value+'</strong>';
+  card.setAttribute('aria-label','Case '+'ABC'[i]);
+  labels.forEach((name,j)=>{
+   const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed','false');
+   b.onclick=()=>{choices[i]=j;card.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    check.disabled=!scenarios.every((_,k)=>choices[k]!==undefined)};
+   card.append(b)
+  });cards.append(card)
+ })
+}
+check.onclick=()=>{
+ let score=0;
+ scenarios.forEach(([, ,answer,why],i)=>{
+  const card=cards.children[i],match=choices[i]===answer;
+  if(match)score++;
+  card.querySelectorAll('button').forEach(b=>b.disabled=true);
+  const p=document.createElement('p');p.className='answer';p.textContent=(match?'Correct. ':'Expected answer — ')+labels[answer]+'. '+why;card.append(p)
+ });
+ result.textContent=score+' of 3 matched. See each explanation above.';check.disabled=true
+};
+document.querySelector('#reset').onclick=start;start()
+</script></body></html>

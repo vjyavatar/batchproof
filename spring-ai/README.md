@@ -55,3 +55,16 @@ The Python servers are also installable with `python -m pip install 'batchproof[
 NO_FLAGS describes these checks on the supplied snapshots. The client does not match identities across systems, refresh business scans, prove settlement, approve refunds or modify payments. Keep it on synthetic data. The business tool can return detailed records to the local JVM. The default evaluation makes no model calls.
 
 [Java client](src/main/java/ai/celesys/CommerceReview.java) · [Python scenarios](demo.py) · [Continuous integration](https://github.com/vjyavatar/batchproof/actions/workflows/test.yml)
+
+## Refund challenge
+
+[Predict the three decisions](https://batchproof.celesys.ai/refunds/) and then run this from the repository root in a fresh virtual environment with Java 21 and Python 3.12.
+
+```sh
+python -m pip install "batchproof[mcp]==0.3.2" openbusinessguard==0.8.1
+python spring-ai/refunds.py
+```
+
+The script fetches the [published Maven executable](https://repo.maven.apache.org/maven2/io/github/vjyavatar/commerce-review/0.1.0/) and checks its SHA-256 before launching it. Each case uses a temporary receipt log and an independent synthetic business event store. It exits with an error if any decision or rule differs. A real integration must supply independent records and coverage.
+
+For a single $80 capture, case A has cumulative refunds of $50 then $80 on a cancelled order (NO_FLAGS), B has just $50 on a cancelled order (REVIEW, cancelled_paid), and C has $90 on an active order (REVIEW, refund_integrity). All three have complete receipt logs. Review requires human investigation.
