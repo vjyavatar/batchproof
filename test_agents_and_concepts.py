@@ -82,5 +82,5 @@ class BatchProofAgentConceptTests(unittest.TestCase):
         self.assertEqual(ev["recall"], 1.0)
         with tempfile.TemporaryDirectory() as tmp:
             rc = harness_main(["--demo", "--eval", "--trace-dir", tmp])
-            self.assertEqual(rc, 0)
+            self.assertEqual(rc, 1)
             self.assertEqual(len(list_traces(tmp)), 1)

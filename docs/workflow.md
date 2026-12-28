@@ -85,3 +85,7 @@ sequenceDiagram
 ```
 
 The optional daily schedule is on `main` after pull request #1. It stays off unless a user enables it. Installing BatchProof does not start a timer.
+
+## Ecommerce batch completion
+
+OpenBusinessGuard ecommerce rules that are really about whether expected items finished are checked here as ordinary BatchProof batches: fulfilments, split shipments, refunds, returns, chargeback ledger rows, reversals, revised orders and captures. Amount totals, SLA deadlines, live merchant connectors and bank feeds stay outside BatchProof. `batchproof-ecommerce-sim` runs those synthetic batches, including clean controls and incomplete-evidence cases.

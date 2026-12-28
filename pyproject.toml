@@ -20,9 +20,10 @@ batchproof = "batchproof:main"
 batchproof-obg = "batchproof_obg:main"
 batchproof-mcp = "batchproof_tools:main"
 batchproof-harness = "batchproof_harness:main"
+batchproof-ecommerce-sim = "batchproof_ecommerce:main"
 
 [tool.setuptools]
-py-modules = ["batchproof", "batchproof_obg", "batchproof_tools", "batchproof_ai_gateway", "batchproof_agents", "batchproof_eval", "batchproof_harness", "batchproof_schedule"]
+py-modules = ["batchproof", "batchproof_obg", "batchproof_tools", "batchproof_ai_gateway", "batchproof_agents", "batchproof_eval", "batchproof_harness", "batchproof_schedule", "batchproof_ecommerce"]
 
 [project.optional-dependencies]
 mcp = ["mcp>=1.20,<2"]

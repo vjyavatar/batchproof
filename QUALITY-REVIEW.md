@@ -49,6 +49,8 @@ On `9d4b58e`, `batchproof_harness.py` line 53, and the final `return 0` at line 
 
 Pull request #2 (`fix/harness-input-pair`) fixed this and added a test. It is now merged. The harness rejects `--manifest` without `--db`, `--db` without `--manifest`, and `--demo` combined with those paths.
 
+Rechecked on `main` at `6a1ed7d` (release v0.3.3). Gaps 2 through 8 were still present. Gap 1 remained fixed. The follow-up change on this branch addresses gaps 2 through 8 in product code and tests.
+
 ### 2. Harness exit code is always 0 when a run happens
 
 `batchproof_harness.py` `main` returns 0 at the end, whatever the verdict. The `batchproof` command line uses 0 for verified, 1 for review and 2 for input error (README, "SQLite and CI").
@@ -115,3 +117,7 @@ After the requested merges:
 - The quality pack (`DESIGN.md`, `docs/workflow.md`, `QUALITY-REVIEW.md`) is published through a pull request.
 - Pull requests #1 and #2 were merged after the original review.
 - Remaining gaps 2 through 8 were not fixed in this publication.
+
+## Recheck on v0.3.3
+
+On `6a1ed7d`, gaps 2 through 8 still reproduced: harness exit 0 on REVIEW and BLOCKED, bad manifests raised tracebacks, guardrails hard-coded read-only checks, WAL writes could leave the main file unchanged, rubric 100 accompanied REVIEW, `pending` was missing from the zero-tolerance list, and agent tests were thin. Those findings are the starting list for the follow-up product change.
