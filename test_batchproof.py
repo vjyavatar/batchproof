@@ -31,9 +31,15 @@ class BatchTests(unittest.TestCase):
     def test_bad_reads(self):
         for rows, issue in [(None, "invalid"), ([{}], "invalid"), ([A, A], "duplicate"),
                             ([B], "wrong_scope"), ([dict(A, run="old")], "wrong_scope"),
-                            ([dict(A, count=True)], "conflict"), ([dict(A, count=2)], "conflict")]:
-            result = verify([A], lambda *_: rows)
-            self.assertEqual(result["history"]["a"], [issue])
+                            ([dict(A, count=True)], "conflict"), ([dict(A, count=2)], "conflict"),
+                            ([dict(A, state="pending", count=2)], "pending")]:
+            result = verify([A], lambda *_: rows, delay=0)
+            if issue == "pending":
+                self.assertEqual(result["status"], "REVIEW")
+                self.assertEqual(result["history"]["a"][-1], "pending")
+                self.assertGreater(len(result["history"]["a"]), 1)
+            else:
+                self.assertEqual(result["history"]["a"], [issue])
 
     def test_only_unresolved(self):
         read = MagicMock(side_effect=[[A], TimeoutError("private"), [], [B]])

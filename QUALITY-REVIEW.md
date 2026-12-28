@@ -121,3 +121,5 @@ After the requested merges:
 ## Recheck on v0.3.3
 
 On `6a1ed7d`, gaps 2 through 8 still reproduced: harness exit 0 on REVIEW and BLOCKED, bad manifests raised tracebacks, guardrails hard-coded read-only checks, WAL writes could leave the main file unchanged, rubric 100 accompanied REVIEW, `pending` was missing from the zero-tolerance list, and agent tests were thin. Those findings are the starting list for the follow-up product change.
+
+The follow-up change on this branch fixes gaps 2 through 8 in product code and tests. A later QA loop also found that a waiting `pending` row with unfinished fields was reported as `conflict` and was not retried. Pending now wins over field mismatch, matching the observation table in `DESIGN.md`.

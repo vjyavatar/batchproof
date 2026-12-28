@@ -37,6 +37,13 @@ NOT_APPLICABLE = {
     "revised_order_overpaid": (
         "Comparing captured net funds with a revised order total is money reconciliation."
     ),
+    "settlement_bank_mismatch": (
+        "Bank deposit matching is settlement reconciliation, not batch item completion."
+    ),
+    "missing_order_coverage": (
+        "Proving an order is absent needs complete order-source coverage. "
+        "BatchProof reports a missing expected order ID as missing, not as proof of absence."
+    ),
     "live_merchant_validation": "Needs live merchant credentials.",
     "automated_bank_feeds": "Needs bank credentials and statement connectors.",
     "live_operations_connectors": "Needs provider credentials for each operations profile.",
@@ -142,6 +149,35 @@ def build_scenarios(seed: int = 7) -> list[dict]:
         [_row(goals[0], amount=10000)], {"order-1": "conflict"},
     ))
 
+    run = f"rev-miss-{n}"
+    goals = [_goal(run, "order-1", "revised", amount=12000)]
+    scenarios.append(_scenario("revised_order_missing", "fault", goals, [], {"order-1": "missing"}))
+
+    run = f"rf-amt-{n}"
+    goals = [_goal(run, "refund-1", "refunded", amount=2500)]
+    scenarios.append(_scenario(
+        "refund_amount_conflict", "fault", goals,
+        [_row(goals[0], amount=2000)], {"refund-1": "conflict"},
+    ))
+
+    run = f"cb-open-{n}"
+    goals = [_goal(run, "cb-ledger-1", "posted", amount=5000)]
+    scenarios.append(_scenario(
+        "chargeback_unfinalized", "fault", goals,
+        [_row(goals[0], state="pending", amount=0)], {"cb-ledger-1": "pending"},
+    ))
+
+    run = f"cb-rev-pend-{n}"
+    goals = [_goal(run, "cb-reversal-1", "reversed", amount=5000)]
+    scenarios.append(_scenario(
+        "chargeback_reversal_pending", "fault", goals,
+        [_row(goals[0], state="pending")], {"cb-reversal-1": "pending"},
+    ))
+
+    run = f"ord-miss-{n}"
+    goals = [_goal(run, "order-1", "created", amount=12000)]
+    scenarios.append(_scenario("order_missing", "fault", goals, [], {"order-1": "missing"}))
+
     run = f"cap-miss-{n}"
     goals = [_goal(run, "cap-1", "captured", amount=400), _goal(run, "cap-2", "captured", amount=600)]
     scenarios.append(_scenario("payment_capture_missing", "fault", goals, [goals[0]], {"cap-2": "missing"}))
@@ -182,9 +218,20 @@ def build_scenarios(seed: int = 7) -> list[dict]:
     goals = [_goal(run, "cap-1", "captured", amount=400), _goal(run, "cap-2", "captured", amount=600)]
     scenarios.append(_scenario("clean_split_captures", "clean", goals, goals, {}))
 
+    run = f"ord-ok-{n}"
+    goals = [_goal(run, "order-1", "created", amount=12000)]
+    scenarios.append(_scenario("clean_order_recorded", "clean", goals, goals, {}))
+
     run = f"inc-{n}"
     goals = [_goal(run, "line-1", "shipped", 1)]
     scenarios.append(_scenario("incomplete_outcomes_table", "incomplete", goals, [], {}, table=False))
+
+    run = f"inc-db-{n}"
+    goals = [_goal(run, "line-1", "shipped", 1)]
+    scenarios.append(_scenario(
+        "incomplete_missing_database", "incomplete", goals, [], {}, table=False,
+    ))
+    scenarios[-1]["missing_db"] = True
 
     return scenarios
 
@@ -193,6 +240,10 @@ SCENARIOS = build_scenarios(7)
 
 
 def _verify_case(case: dict, db_path: Path) -> dict:
+    if case.get("missing_db"):
+        def missing_read(*_):
+            raise sqlite3.OperationalError("missing database")
+        return verify(case["goals"], missing_read, delay=0, rounds=1)
     with closing(sqlite3.connect(db_path)) as db:
         if case["table"]:
             db.execute(

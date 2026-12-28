@@ -13,11 +13,11 @@ flowchart TD
   Q --> C{Compare rows with the goal}
   C -->|One matching row| OK[verified]
   C -->|More than one row| DUP[duplicate]
-  C -->|Field or state disagrees| CON[conflict]
   C -->|Other ID or run| WS[wrong_scope]
   C -->|Bad row list| INV[invalid]
   C -->|No row| MISS[missing]
   C -->|State is pending| PEND[pending: waiting]
+  C -->|Finished field or state disagrees| CON[conflict]
   C -->|Reader error| UNA[unavailable]
   MISS --> R{Rounds left?}
   PEND --> R

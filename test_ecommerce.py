@@ -46,6 +46,11 @@ class EcommerceBatchScenarioTests(unittest.TestCase):
             "chargeback_reversal_missing",
             "refund_reversal_missing",
             "revised_order_conflict",
+            "revised_order_missing",
+            "refund_amount_conflict",
+            "chargeback_unfinalized",
+            "chargeback_reversal_pending",
+            "order_missing",
             "payment_capture_missing",
             "payment_capture_duplicate",
             "clean_fulfilment",
@@ -55,7 +60,9 @@ class EcommerceBatchScenarioTests(unittest.TestCase):
             "clean_chargeback_posted",
             "clean_revised_order",
             "clean_split_captures",
+            "clean_order_recorded",
             "incomplete_outcomes_table",
+            "incomplete_missing_database",
         ):
             self.assertIn(required, names)
 
@@ -80,6 +87,24 @@ class EcommerceBatchScenarioTests(unittest.TestCase):
         report = self._run(goals, [])
         self.assertEqual(report["review"], {"cb-ledger-1": "missing"})
 
+    def test_unfinalized_chargeback_is_pending_even_if_amount_differs(self):
+        goals = [{"run": "cb-2", "id": "cb-ledger-1", "state": "posted", "units": 0, "amount": 5000}]
+        rows = [{"run": "cb-2", "id": "cb-ledger-1", "state": "pending", "units": 0, "amount": 0}]
+        report = self._run(goals, rows)
+        self.assertEqual(report["status"], "REVIEW")
+        self.assertEqual(report["review"], {"cb-ledger-1": "pending"})
+
+    def test_clean_split_captures_stay_verified_on_rescan(self):
+        goals = [
+            {"run": "cap-ok", "id": "cap-1", "state": "captured", "units": 0, "amount": 400},
+            {"run": "cap-ok", "id": "cap-2", "state": "captured", "units": 0, "amount": 600},
+        ]
+        first = self._run(goals, goals)
+        second = self._run(goals, goals)
+        self.assertEqual(first["status"], "VERIFIED")
+        self.assertEqual(second["status"], "VERIFIED")
+        self.assertEqual(second["review"], {})
+
 
 class EcommerceSimulationTests(unittest.TestCase):
     def test_simulation_records_catches_misses_and_clean_controls(self):
@@ -97,7 +122,12 @@ class EcommerceSimulationTests(unittest.TestCase):
         self.assertIn("fulfilment_partial_qty", report["caught"])
         self.assertIn("chargeback_ledger_missing", report["caught"])
         self.assertIn("clean_fulfilment", report["clean"])
+        self.assertIn("clean_split_captures", report["clean"])
+        self.assertIn("chargeback_unfinalized", report["caught"])
+        self.assertIn("refund_amount_conflict", report["caught"])
         self.assertIn("payment_total_mismatch", report["not_applicable"])
+        self.assertIn("revised_order_underpaid", report["not_applicable"])
+        self.assertIn("settlement_bank_mismatch", report["not_applicable"])
 
     def test_cli_json_report(self):
         buf = StringIO()

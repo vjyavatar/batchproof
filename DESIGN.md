@@ -19,9 +19,9 @@ Each item ends with one observation. Anything other than `verified` goes into `r
 | `verified` | Exactly one matching row, same run, same fields, expected state | No |
 | `duplicate` | More than one row for the same run and ID | No |
 | `missing` | No row for this ID | Yes, up to `rounds` |
-| `pending` | The row is still in state `pending` (waiting) | Yes, up to `rounds` |
+| `pending` | The row is still in state `pending` (waiting), even if in-progress fields do not yet match | Yes, up to `rounds` |
 | `unavailable` | The reader raised an error, such as a timeout | Yes, up to `rounds` |
-| `conflict` | A field or the final state disagrees with the goal | No |
+| `conflict` | A finished row's field or final state disagrees with the goal | No |
 | `wrong_scope` | The row belongs to another ID or run | No |
 | `invalid` | The reader returned something that is not a valid row list | No |
 
@@ -112,10 +112,10 @@ python -m unittest discover -s qa -v   # needs mcp and OpenBusinessGuard on PYTH
 
 Results on this change, Python 3.12.3, Node 22.24.0:
 
-- `python -m unittest -v`: 42 tests, OK, 1 skipped without OpenBusinessGuard; 42 tests, OK, none skipped with OpenBusinessGuard v0.8.1 (`b765ba0`) on `PYTHONPATH`.
+- `python -m unittest -v`: 44 tests, OK with OpenBusinessGuard v0.8.1 (`b765ba0`) on `PYTHONPATH`.
 - `npm test`: 4 passed.
 - `qa/` commerce suite: 7 tests, OK.
-- `batchproof-ecommerce-sim --cases 1000 --seed 7`: 658 fault cases caught, 0 missed, 304 clean cases with 0 false alarms, 38 incomplete-evidence cases held back.
+- `batchproof-ecommerce-sim --cases 1000 --seed 7`: 670 fault cases caught, 0 missed, 270 clean cases with 0 false alarms, 60 incomplete-evidence cases held back.
 - Earlier quality review on `9d4b58e`, Python 3.13.5, Node 24.24.0: 19 tests, OK, 1 skipped; with OpenBusinessGuard v0.8.1 (`b765ba0`) on `PYTHONPATH`: 19 tests, OK, none skipped. `qa/` commerce suite: 7 tests, OK. Local MCP adapter check `check_adapter.py mcp`: passed, REVIEW with 96 of 100 verified.
 - Spring AI Java tests were not run in that earlier review because Java was not installed. GitHub Actions ran them.
 - GitHub Actions "Tests" on `9d4b58e` finished with success (push at 1:27 AM IST, 28 Dec 2026).

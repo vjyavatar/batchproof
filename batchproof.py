@@ -59,12 +59,15 @@ def compare(goal, rows):
         return "invalid"
     if actual["id"] != goal["id"] or actual["run"] != goal["run"]:
         return "wrong_scope"
+    # A waiting row is unfinished evidence. Do not treat in-progress fields as a final conflict.
+    if actual["state"] == "pending":
+        return "pending"
     if any(type(actual.get(k)) is not type(v) or actual[k] != v
            for k, v in goal.items() if k != "state"):
         return "conflict"
     if actual["state"] == goal["state"]:
         return "verified"
-    return "pending" if actual["state"] == "pending" else "conflict"
+    return "conflict"
 
 
 def verify(goals, read, *, rounds=3, delay=0.1, planner=None, final_snapshot=None):
