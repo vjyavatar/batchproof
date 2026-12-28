@@ -14,9 +14,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: pip install .
       - working-directory: hosted
         run: |
-          pip install -r requirements.txt
+          pip install openbusinessguard==0.8.1 mcp==1.29.0
           python server.py &
           pid=$!
           trap 'kill "$pid"' EXIT
