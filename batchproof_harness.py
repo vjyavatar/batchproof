@@ -94,6 +94,12 @@ def main(argv=None) -> int:
         return 0
 
     output = {}
+    if args.demo and (args.manifest is not None or args.db is not None):
+        p.error("--demo cannot be combined with --manifest or --db")
+    if args.manifest is not None or args.db is not None:
+        if not args.manifest or not args.db:
+            p.error("--manifest and --db must be supplied together with nonempty paths")
+
     if args.demo or (not args.manifest and not args.db and not args.eval):
         with tempfile.TemporaryDirectory() as tmp:
             goals, db_path, expected = _demo_fixture(Path(tmp))

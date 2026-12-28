@@ -2,7 +2,8 @@ import json
 import sqlite3
 import tempfile
 import unittest
-from contextlib import closing
+from contextlib import closing, redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 from batchproof_agents import BatchProofAgentOrchestrator, list_agents, list_traces
@@ -59,6 +60,20 @@ class BatchProofAgentConceptTests(unittest.TestCase):
         self.assertEqual(econ["cache_hits"], 1)
         self.assertEqual(econ["cache_misses"], 2)
         self.assertEqual(econ["estimated_cost_usd"], 0.0)
+
+    def test_harness_rejects_incomplete_or_ignored_inputs(self):
+        for args in (["--db", "missing.db"], ["--manifest", "goals.json"],
+                     ["--db", "missing.db", "--eval"],
+                     ["--demo", "--manifest", "goals.json", "--db", "missing.db"]):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as tmp:
+                out, err = StringIO(), StringIO()
+                with redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as exc:
+                    harness_main([*args, "--trace-dir", tmp])
+                self.assertEqual(exc.exception.code, 2)
+                self.assertIn("--manifest", err.getvalue())
+                self.assertIn("--db", err.getvalue())
+                self.assertEqual(out.getvalue(), "")
+                self.assertEqual(list_traces(tmp), [])
 
     def test_evaluations_and_harness(self):
         ev = run_evaluations()
