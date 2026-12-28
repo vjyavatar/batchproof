@@ -1,6 +1,34 @@
 {
   "generated_at": "2026-12-25 15:45:17 IST",
   "dataset": "sierra-research/tau-bench (tau_bench/envs/retail/data/orders.json \u2014 first 20 real retail orders)",
+  "daily_token_usage": {
+    "orders": 1000,
+    "dataset": "sierra-research/tau-bench retail orders",
+    "route": "deterministic",
+    "token_method": "character estimates, max(1, (len(text)+3)//4)",
+    "model_reported_usage": false,
+    "schedule_optional": true,
+    "schedule_default": "off",
+    "note": "Measured combined run on 1,000 tau-bench retail orders. Token counts are character estimates on the deterministic route, not model-reported paid-model usage. The optional daily schedule is off unless a user turns it on. The 20-order traces below are a separate recorded run.",
+    "batchproof": {
+      "gateway_calls": 4,
+      "cache_hits": 1,
+      "cache_misses": 3,
+      "estimated_input_tokens": 91,
+      "estimated_output_tokens": 31,
+      "estimated_cost_usd": 0
+    },
+    "openbusinessguard": {
+      "gateway_calls": 4,
+      "cache_hits": 2,
+      "cache_misses": 2,
+      "estimated_input_tokens": 94,
+      "estimated_output_tokens": 42,
+      "estimated_cost_usd": 0
+    },
+    "combined_estimated_tokens": 258,
+    "combined_estimated_cost_usd": 0
+  },
   "requests": [
     {
       "request_id": "tau-retail-obg-20",

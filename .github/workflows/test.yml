@@ -24,8 +24,9 @@ jobs:
         run: |
           export PYTHONPATH="$PWD/upstream"
           python -c 'from obg.engine import Engine'
-          mkdir "$RUNNER_TEMP/suite"
+          mkdir -p "$RUNNER_TEMP/suite/docs/applications"
           cp -r test_*.py examples "$RUNNER_TEMP/suite"
+          cp -r docs/applications/dashboard "$RUNNER_TEMP/suite/docs/applications/"
           cd "$RUNNER_TEMP/suite"
           python -m unittest -v
   commerce:
