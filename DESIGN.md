@@ -1,6 +1,6 @@
 # BatchProof design notes for coding agents
 
-These notes are for anyone, human or coding agent, changing BatchProof. They record the rules the code on `main` (`9e8b71e`, after merging pull requests #1 and #2; package version still 0.3.2 until the next release) already follows, so a change does not quietly break them.
+These notes are for anyone, human or coding agent, changing BatchProof. They record the rules the code on `main` (after merging pull requests #1, #2 and #3; package version 0.3.3) already follows, so a change does not quietly break them.
 
 The shape follows the DESIGN.md idea from VoltAgent/awesome-design-md: one plain Markdown file an agent reads before editing, with the rules stated up front. The structure follows system-design-primer and system-design-101: say what goes in, what comes out, what each part does, and what the system refuses to do. The diagrams are in `docs/workflow.md`.
 
@@ -63,7 +63,7 @@ The overall status is `VERIFIED` only when every item is `verified`. Otherwise i
 | Data | Your own manifest and SQLite database | Synthetic scenarios and anonymous indices |
 | Tools | `verify_batch`, `list_agents`, `run_agent_team` | `batchproof_demo`, `check_batch_indices`, `openbusinessguard_demo` |
 | Output | Counts and issue counts, no IDs (`verify_batch`) | Synthetic results, marked `synthetic` or scoped to supplied indices |
-| Registry | Command `batchproof-mcp` | Listed in `server.json` as `io.github.vjyavatar/batchproof` 0.3.2 |
+| Registry | Command `batchproof-mcp` | Listed in `server.json` as `io.github.vjyavatar/batchproof` 0.3.3 |
 
 Both are supported. Use the local server for real records.
 
