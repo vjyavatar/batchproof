@@ -23,7 +23,7 @@
 <p>Use Java 21, Python 3.12, Git and an active Python virtual environment. The <a href="https://github.com/vjyavatar/batchproof/blob/main/spring-ai/refunds.py">test script</a> downloads a checksum-checked executable from <a href="https://repo.maven.apache.org/maven2/io/github/vjyavatar/commerce-review/0.1.0/">Maven Central</a>. It runs two local MCP servers against temporary synthetic records. No model key or merchant login is needed.</p>
 <pre tabindex="0">git clone https://github.com/vjyavatar/batchproof.git
 cd batchproof
-python -m pip install "batchproof[mcp]==0.3.3" openbusinessguard==0.8.1
+python -m pip install "batchproof[mcp]==0.3.4" openbusinessguard==0.8.1
 python spring-ai/refunds.py</pre>
 <p>BatchProof verifies the receipt log. OpenBusinessGuard checks cancellations and refunds. Spring AI brings both results together.</p>
 <p><a href="https://github.com/vjyavatar/batchproof/issues/new">Report a different result</a> with your Java and Python versions, the case letter and the result. Please use synthetic data only.</p>

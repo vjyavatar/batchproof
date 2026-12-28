@@ -43,7 +43,7 @@ The Java master coordinates two evidence specialists, a deterministic guardrail 
 
 ## Use Java and Python together
 
-The Python servers are also installable with `python -m pip install 'batchproof[mcp]==0.3.3' openbusinessguard==0.8.1`. To build a local Maven dependency run `mvn -f spring-ai/pom.xml clean install`. This installs `io.github.vjyavatar:commerce-review:0.1.0` in your own Maven cache. Import `ai.celesys.ReviewMaster` with two read-only tool callbacks, a ModelGateway and an event consumer. The executable has classifier `exec`. See [Central publishing and verification](PUBLISH.md) for remote availability checks.
+The Python servers are also installable with `python -m pip install 'batchproof[mcp]==0.3.4' openbusinessguard==0.8.1`. To build a local Maven dependency run `mvn -f spring-ai/pom.xml clean install`. This installs `io.github.vjyavatar:commerce-review:0.1.0` in your own Maven cache. Import `ai.celesys.ReviewMaster` with two read-only tool callbacks, a ModelGateway and an event consumer. The executable has classifier `exec`. See [Central publishing and verification](PUBLISH.md) for remote availability checks.
 
 ## How it works
 
@@ -61,7 +61,7 @@ NO_FLAGS describes these checks on the supplied snapshots. The client does not m
 [Predict the three decisions](https://batchproof.celesys.ai/refunds/) and then run this from the repository root in a fresh virtual environment with Java 21 and Python 3.12.
 
 ```sh
-python -m pip install "batchproof[mcp]==0.3.3" openbusinessguard==0.8.1
+python -m pip install "batchproof[mcp]==0.3.4" openbusinessguard==0.8.1
 python spring-ai/refunds.py
 ```
 
