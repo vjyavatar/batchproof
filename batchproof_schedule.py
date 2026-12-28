@@ -121,6 +121,7 @@ def run_scheduled(
         goals, db_file, expected = demo_fixture
     elif manifest and db_path:
         goals = batchproof.loads(Path(manifest).read_text(encoding="utf8"))
+        batchproof.validate_manifest(goals)
         db_file = Path(db_path)
         expected = None
     else:

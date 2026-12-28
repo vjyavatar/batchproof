@@ -13,11 +13,11 @@ flowchart TD
   Q --> C{Compare rows with the goal}
   C -->|One matching row| OK[verified]
   C -->|More than one row| DUP[duplicate]
-  C -->|Field or state disagrees| CON[conflict]
   C -->|Other ID or run| WS[wrong_scope]
   C -->|Bad row list| INV[invalid]
   C -->|No row| MISS[missing]
   C -->|State is pending| PEND[pending: waiting]
+  C -->|Finished field or state disagrees| CON[conflict]
   C -->|Reader error| UNA[unavailable]
   MISS --> R{Rounds left?}
   PEND --> R
@@ -85,3 +85,7 @@ sequenceDiagram
 ```
 
 The optional daily schedule is on `main` after pull request #1. It stays off unless a user enables it. Installing BatchProof does not start a timer.
+
+## Ecommerce batch completion
+
+OpenBusinessGuard ecommerce rules that are really about whether expected items finished are checked here as ordinary BatchProof batches: fulfilments, split shipments, refunds, returns, chargeback ledger rows, reversals, revised orders and captures. Amount totals, SLA deadlines, live merchant connectors and bank feeds stay outside BatchProof. `batchproof-ecommerce-sim` runs those synthetic batches, including clean controls and incomplete-evidence cases.

@@ -193,7 +193,11 @@ Background reading includes [False Success in LLM Agents](https://arxiv.org/abs/
 
 ## Runtime agents and business dashboard
 
-Seven literal agents run on demand: Review lead, Business analyst, Guardrails reviewer, Developer, Harness engineer, QA engineer, and Evaluator. Installing BatchProof does not start a background service, and the default remains on-demand. Run them with the batchproof-harness command, or call list_agents and run_agent_team on the local MCP server.
+Seven literal agents run on demand: Review lead, Business analyst, Guardrails reviewer, Developer, Harness engineer, QA engineer, and Evaluator. Installing BatchProof does not start a background service, and the default remains on-demand. Run them with the batchproof-harness command, or call list_agents and run_agent_team on the local MCP server. The harness uses the same exit codes as `batchproof`: 0 for `VERIFIED`, 1 for `REVIEW` or `BLOCKED`, and 2 for a bad manifest or input error. Only `VERIFIED` allows success. A process rubric score of 100 does not mean the batch passed.
+
+## Synthetic ecommerce batches
+
+`batchproof-ecommerce-sim --cases 200 --seed 7 --json` builds disposable SQLite batches for fulfilments, split shipments, refunds, returns, chargebacks, refund reversals, revised orders and split captures. Faults are missing, duplicated, pending, conflicting or partly completed items. Clean cases are included so false alarms are visible. Incomplete evidence stays `REVIEW`. This drill does not move money, does not copy OpenBusinessGuard's payment-total or deadline rules, and is not live merchant certification.
 
 An optional daily schedule is available and stays **off** unless you turn it on. It does not change the default max_cycles of 2 (hard cap 5). Scheduled runs stay read-only, make no network calls by default, and never dispatch money.
 

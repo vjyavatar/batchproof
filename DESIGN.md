@@ -19,9 +19,9 @@ Each item ends with one observation. Anything other than `verified` goes into `r
 | `verified` | Exactly one matching row, same run, same fields, expected state | No |
 | `duplicate` | More than one row for the same run and ID | No |
 | `missing` | No row for this ID | Yes, up to `rounds` |
-| `pending` | The row is still in state `pending` (waiting) | Yes, up to `rounds` |
+| `pending` | The row is still in state `pending` (waiting), even if in-progress fields do not yet match | Yes, up to `rounds` |
 | `unavailable` | The reader raised an error, such as a timeout | Yes, up to `rounds` |
-| `conflict` | A field or the final state disagrees with the goal | No |
+| `conflict` | A finished row's field or final state disagrees with the goal | No |
 | `wrong_scope` | The row belongs to another ID or run | No |
 | `invalid` | The reader returned something that is not a valid row list | No |
 
@@ -35,7 +35,8 @@ The overall status is `VERIFIED` only when every item is `verified`. Otherwise i
 - Local MCP server `batchproof-mcp goals.json --db data.db` over stdio. Tools: `verify_batch`, `list_agents`, `run_agent_team`.
 - Framework tools from `batchproof_tools`: `openai_tool`, `langchain_tool`, `crewai_tool`.
 - Public remote MCP sandbox at `https://batchproof-mcp.onrender.com/mcp` (Streamable HTTP). Tools: `batchproof_demo`, `check_batch_indices`, `openbusinessguard_demo`.
-- Seven runtime agents in `batchproof_agents.py`, run on demand by `batchproof-harness` or by `run_agent_team`. The harness requires `--manifest` and `--db` together, and rejects combining `--demo` with those paths.
+- Seven runtime agents in `batchproof_agents.py`, run on demand by `batchproof-harness` or by `run_agent_team`. The harness requires `--manifest` and `--db` together, and rejects combining `--demo` with those paths. Harness exit 0 means `VERIFIED`, 1 means `REVIEW` or `BLOCKED`, and 2 means a bad manifest or input error.
+- Synthetic ecommerce batch simulation in `batchproof_ecommerce.py`, run with `batchproof-ecommerce-sim`. It checks fulfilment, refund, chargeback, return, revised-order and capture batches with synthetic data only.
 - An optional daily schedule in `batchproof_schedule.py`. It stays off unless a user enables it.
 - A Java 21 Spring AI demo in `spring-ai/`.
 
@@ -77,6 +78,7 @@ Both are supported. Use the local server for real records.
 | Seven agents and traces | `batchproof_agents.py` | Orchestrator, guardrails, trace recorder |
 | Harness command | `batchproof_harness.py` | `--demo`, `--manifest`/`--db`, `--eval`, `--list-agents`, `--list-traces`, optional schedule flags |
 | Optional daily schedule | `batchproof_schedule.py` | Off unless enabled; scheduled runs stay read-only |
+| Ecommerce batch simulation | `batchproof_ecommerce.py` | Synthetic fulfilment, refund, chargeback, return, revision and capture batches |
 | Evaluation suite | `batchproof_eval.py` | Two built-in cases: clean batch and mixed four faults |
 | Model gateway | `batchproof_ai_gateway.py` | Deterministic route by default, cache, rate limit, optional local Ollama |
 | Public sandbox | `hosted/server.py`, `hosted/smoke.py` | Three read-only tools |
@@ -92,11 +94,11 @@ Each cycle runs in this order, then the Review lead reflects:
 
 1. **Review lead** (`review_lead`) plans the check: item count, runs, database path and cycle budget.
 2. **Business analyst** (`business_analyst`) turns the manifest into acceptance criteria.
-3. **Guardrails reviewer** (`guardrails_reviewer`) checks that the database exists, the manifest is nonempty, and each goal is valid. A failure stops the run as `BLOCKED`.
+3. **Guardrails reviewer** (`guardrails_reviewer`) checks that the database exists, opens it read-only, measures `query_only` and `trusted_schema`, confirms writes are blocked, and applies the same manifest rules as `verify`. A failure stops the run as `BLOCKED`.
 4. **Developer** (`developer`) runs `verify` on a read-only connection with the final snapshot, and writes a read-only fix plan for each flagged item.
 5. **Harness engineer** (`harness_engineer`) replays a late duplicate in a disposable database and checks that the final snapshot catches it.
-6. **QA engineer** (`qa_engineer`) checks that the database file bytes did not change, that verified plus flagged equals total, and that the replay passed.
-7. **Evaluator** (`evaluator`) scores 25 points each for the precheck, unchanged bytes, consistent totals and the replay. With expected issues, it also reports precision and recall.
+6. **QA engineer** (`qa_engineer`) checks that a read-only fingerprint of the database, WAL sidecar and outcomes rows did not change, that verified plus flagged equals total, and that the replay passed.
+7. **Evaluator** (`evaluator`) scores 25 points each for the precheck, unchanged fingerprint, consistent totals and the replay. The score is a process checklist. A 100 does not mean the batch passed. `release_ready` is true only when the batch is `VERIFIED`. With expected issues, it also reports precision and recall.
 
 The Review lead then returns `APPROVE_VERIFIED`, `REFINE_NEXT_CYCLE` (only while cycles remain and there is a pending item or QA failed), or `HOLD_FOR_HUMAN_REVIEW`.
 
@@ -108,10 +110,12 @@ npm test
 python -m unittest discover -s qa -v   # needs mcp and OpenBusinessGuard on PYTHONPATH
 ```
 
-Results on `main` at `9e8b71e`, Python 3.12.3, Node 22.24.0:
+Results on this change, Python 3.12.3, Node 22.24.0:
 
-- `python -m unittest -v`: 28 tests, OK, 1 skipped (`test_real_ingestion`, because OpenBusinessGuard was not on the path).
+- `python -m unittest -v`: 44 tests, OK with OpenBusinessGuard v0.8.1 (`b765ba0`) on `PYTHONPATH`.
 - `npm test`: 4 passed.
+- `qa/` commerce suite: 7 tests, OK.
+- `batchproof-ecommerce-sim --cases 1000 --seed 7`: 670 fault cases caught, 0 missed, 270 clean cases with 0 false alarms, 60 incomplete-evidence cases held back.
 - Earlier quality review on `9d4b58e`, Python 3.13.5, Node 24.24.0: 19 tests, OK, 1 skipped; with OpenBusinessGuard v0.8.1 (`b765ba0`) on `PYTHONPATH`: 19 tests, OK, none skipped. `qa/` commerce suite: 7 tests, OK. Local MCP adapter check `check_adapter.py mcp`: passed, REVIEW with 96 of 100 verified.
 - Spring AI Java tests were not run in that earlier review because Java was not installed. GitHub Actions ran them.
 - GitHub Actions "Tests" on `9d4b58e` finished with success (push at 1:27 AM IST, 28 Dec 2026).
@@ -125,3 +129,5 @@ Before calling a change done, confirm:
 - the remote sandbox still accepts only synthetic or anonymous input
 - the optional daily schedule stays off unless a user enables it
 - the harness still rejects `--manifest` without `--db`, `--db` without `--manifest`, and `--demo` combined with those paths
+- the harness exits 0 only for `VERIFIED`, 1 for `REVIEW` or `BLOCKED`, and 2 for a bad manifest
+- a process rubric score of 100 still cannot approve a batch that is not `VERIFIED`

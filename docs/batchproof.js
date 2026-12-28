@@ -13,10 +13,11 @@ function compare(goal, rows) {
   const row = rows[0]
   if (!valid(row)) return "invalid"
   if (row.run !== goal.run || row.id !== goal.id) return "wrong_scope"
+  if (row.state === "pending") return "pending"
   if (Object.keys(goal).some(k => k !== "state" &&
     (!Object.hasOwn(row,k) || row[k] !== goal[k]))) return "conflict"
   if (goal.state === row.state) return "verified"
-  return row.state === "pending" ? "pending" : "conflict"
+  return "conflict"
 }
 
 export async function verify(goals, read, {rounds=3, delay=100, finalSnapshot}={}) {

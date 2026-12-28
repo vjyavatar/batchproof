@@ -1,6 +1,7 @@
 """Literal executable 7-agent verification team, bounded agentic loop, guardrails, and trace recorder for BatchProof."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -26,6 +27,74 @@ AGENT_ROLES = [
     ("qa_engineer", "QA engineer", "Runs deterministic positive, negative, and read-only byte-identity regression checks."),
     ("evaluator", "Evaluator", "Scores detection coverage, false positives, rubric compliance, and step latency before handing back to Review lead."),
 ]
+
+
+def _sha256_file(path: Path) -> str | None:
+    if not path.exists():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _wal_digest(db_path: Path) -> str | None:
+    wal = Path(str(db_path) + "-wal")
+    if not wal.exists() or wal.stat().st_size == 0:
+        return None
+    return _sha256_file(wal)
+
+
+def database_fingerprint(db_path: str | Path) -> dict:
+    """Read-only fingerprint of the SQLite file, WAL sidecar, and outcomes rows."""
+    path = Path(db_path)
+    fingerprint = {
+        "db": _sha256_file(path) if path.exists() else None,
+        "wal": _wal_digest(path),
+        "outcomes": None,
+        "readable": False,
+    }
+    if not path.exists():
+        return fingerprint
+    try:
+        uri = path.resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=2)) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("PRAGMA query_only=ON")
+            rows = db.execute("SELECT * FROM outcomes ORDER BY rowid").fetchall()
+            fingerprint["outcomes"] = hashlib.sha256(repr(rows).encode()).hexdigest()
+            fingerprint["readable"] = True
+    except sqlite3.Error:
+        fingerprint["readable"] = False
+    return fingerprint
+
+
+def measure_readonly_access(db_path: str | Path) -> dict:
+    """Open the database read-only and record whether writes are actually blocked."""
+    path = Path(db_path)
+    checks = {
+        "db_exists": path.exists(),
+        "read_only_mode": False,
+        "query_only_pragma": False,
+        "trusted_schema_off": False,
+        "write_blocked": False,
+    }
+    if not path.exists():
+        return checks
+    try:
+        uri = path.resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=2)) as db:
+            checks["read_only_mode"] = True
+            db.execute("PRAGMA trusted_schema=OFF")
+            trusted = db.execute("PRAGMA trusted_schema").fetchone()[0]
+            checks["trusted_schema_off"] = trusted in (0, "0", False)
+            db.execute("PRAGMA query_only=ON")
+            query_only = db.execute("PRAGMA query_only").fetchone()[0]
+            checks["query_only_pragma"] = query_only in (1, "1", True)
+            try:
+                db.execute("CREATE TABLE batchproof_write_probe(x INTEGER)")
+            except sqlite3.Error:
+                checks["write_blocked"] = True
+    except sqlite3.Error:
+        checks["read_only_mode"] = False
+    return checks
 
 
 def list_agents() -> list[dict]:
@@ -244,7 +313,7 @@ class BusinessAnalystAgent(BaseAgent):
         criteria = {
             "expected_total": len(goals),
             "expected_states": dict(states),
-            "zero_tolerance_issues": ["duplicate", "conflict", "missing", "wrong_scope", "invalid", "unavailable"],
+            "zero_tolerance_issues": ["duplicate", "conflict", "missing", "pending", "wrong_scope", "invalid", "unavailable"],
             "sample_ids": [g.get("id") for g in goals[:5] if isinstance(g, dict)],
         }
         ctx["acceptance_criteria"] = criteria
@@ -258,25 +327,36 @@ class GuardrailsReviewerAgent(BaseAgent):
 
     def execute(self, ctx: dict, gateway: AIGateway):
         db_path = Path(ctx["db_path"])
-        checks = {
-            "db_exists": db_path.exists(),
-            "read_only_mode_required": True,
-            "query_only_pragma": True,
-            "trusted_schema_off": True,
-            "manifest_nonempty": isinstance(ctx["goals"], list) and len(ctx["goals"]) > 0,
-            "gateway_no_external_network": not gateway.allow_ollama,
-        }
+        checks = measure_readonly_access(db_path)
+        checks["manifest_nonempty"] = isinstance(ctx["goals"], list) and len(ctx["goals"]) > 0
+        checks["gateway_no_external_network"] = not gateway.allow_ollama
         valid_rows = 0
         schema_errors = []
-        for g in ctx["goals"]:
+        goals = ctx["goals"] if isinstance(ctx["goals"], list) else []
+        for g in goals:
             try:
                 batchproof.validate(g)
                 valid_rows += 1
             except ValueError as exc:
                 schema_errors.append(str(exc))
+        manifest_error = None
+        try:
+            batchproof.validate_manifest(ctx["goals"])
+        except (ValueError, TypeError) as exc:
+            manifest_error = str(exc)
         checks["valid_manifest_rows"] = valid_rows
         checks["schema_errors"] = schema_errors[:5]
-        passed = checks["db_exists"] and checks["manifest_nonempty"] and not schema_errors
+        checks["manifest_error"] = manifest_error
+        passed = (
+            checks["db_exists"]
+            and checks["read_only_mode"]
+            and checks["query_only_pragma"]
+            and checks["trusted_schema_off"]
+            and checks["write_blocked"]
+            and checks["manifest_nonempty"]
+            and not schema_errors
+            and manifest_error is None
+        )
         ctx["guardrails_precheck"] = {"passed": passed, "checks": checks}
         return ("GUARDRAILS_APPROVED" if passed else "GUARDRAILS_BLOCKED"), checks, "developer"
 
@@ -383,8 +463,8 @@ class QAEngineerAgent(BaseAgent):
     phase = "observe"
 
     def execute(self, ctx: dict, gateway: AIGateway):
-        db_bytes_after = Path(ctx["db_path"]).read_bytes()
-        read_only_intact = db_bytes_after == ctx["db_bytes_before"]
+        fingerprint_after = database_fingerprint(ctx["db_path"])
+        read_only_intact = fingerprint_after == ctx["db_fingerprint_before"]
         report = ctx["report"]
         total_ok = report["verified"] + len(report["review"]) == report["total"]
         harness_ok = ctx["harness"]["late_duplicate_caught"]
@@ -392,6 +472,7 @@ class QAEngineerAgent(BaseAgent):
         qa = {
             "passed": passed,
             "read_only_byte_identical": read_only_intact,
+            "read_only_intact": read_only_intact,
             "accounting_consistent": total_ok,
             "harness_late_duplicate_ok": harness_ok,
         }
@@ -423,8 +504,13 @@ class EvaluatorAgent(BaseAgent):
         rubric += 25 if qa["read_only_byte_identical"] else 0
         rubric += 25 if qa["accounting_consistent"] else 0
         rubric += 25 if qa["harness_late_duplicate_ok"] else 0
+        release_ready = report["status"] == "VERIFIED" and qa["passed"] and rubric >= 80
         ev = {
             "rubric_score": rubric,
+            "rubric_kind": "process_checklist",
+            "rubric_note": "A process checklist score of 100 does not mean the batch passed. Only VERIFIED allows success.",
+            "batch_status": report["status"],
+            "release_ready": release_ready,
             "verified": report["verified"],
             "total": report["total"],
             "issues_found": len(report["review"]),
@@ -471,7 +557,7 @@ class BatchProofAgentOrchestrator:
         ctx = {
             "goals": goals,
             "db_path": db_file,
-            "db_bytes_before": db_file.read_bytes() if db_file.exists() else b"",
+            "db_fingerprint_before": database_fingerprint(db_file),
             "input_refs": [g.get("id", "") for g in goals[:10] if isinstance(g, dict)],
             "model": self.model,
             "rounds": rounds,
@@ -493,7 +579,15 @@ class BatchProofAgentOrchestrator:
                 if trace_dir:
                     out["trace_file"] = str(save_trace(out, trace_dir))
                 return out
-            self.developer.run(ctx, trace, self.gateway, cycle)
+            try:
+                self.developer.run(ctx, trace, self.gateway, cycle)
+            except ValueError as exc:
+                trace.cycles_completed = cycle
+                verdict = {"status": "BLOCKED", "reason": str(exc)}
+                out = trace.finalize(verdict, self.gateway.economics(), evaluation=None)
+                if trace_dir:
+                    out["trace_file"] = str(save_trace(out, trace_dir))
+                return out
             self.harness_engineer.run(ctx, trace, self.gateway, cycle)
             self.qa_engineer.run(ctx, trace, self.gateway, cycle)
             self.evaluator.run(ctx, trace, self.gateway, cycle)

@@ -35,6 +35,20 @@ def _demo_fixture(tmp: Path) -> tuple[list[dict], Path, dict[str, str]]:
     return goals, db_path, {"17": "duplicate", "18": "conflict", "19": "pending", "20": "missing"}
 
 
+def _status_exit(status: str | None) -> int:
+    if status == "VERIFIED":
+        return 0
+    if status in {"REVIEW", "BLOCKED"}:
+        return 1
+    return 2
+
+
+def _load_manifest(path: str) -> list[dict]:
+    goals = batchproof.loads(Path(path).read_text(encoding="utf8"))
+    batchproof.validate_manifest(goals)
+    return goals
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--manifest", help="Path to JSON goals manifest")
@@ -80,6 +94,10 @@ def main(argv=None) -> int:
                         demo_fixture=_demo_fixture(Path(tmp)),
                     )
             else:
+                if args.manifest or args.db:
+                    if not args.manifest or not args.db:
+                        p.error("--manifest and --db must be supplied together with nonempty paths")
+                    _load_manifest(args.manifest)
                 result = run_scheduled(
                     schedule_file=args.schedule_file,
                     manifest=args.manifest,
@@ -87,11 +105,13 @@ def main(argv=None) -> int:
                     trace_dir=args.trace_dir,
                     request_id=args.request_id,
                 )
-        except ValueError as exc:
+        except (ValueError, OSError) as exc:
             print(json.dumps({"error": str(exc)}, indent=2))
             return 2
         print(json.dumps(result, indent=2))
-        return 0
+        if not result.get("ran"):
+            return 0
+        return _status_exit(result.get("trace", {}).get("final_verdict", {}).get("status"))
 
     output = {}
     if args.demo and (args.manifest is not None or args.db is not None):
@@ -100,31 +120,40 @@ def main(argv=None) -> int:
         if not args.manifest or not args.db:
             p.error("--manifest and --db must be supplied together with nonempty paths")
 
-    if args.demo or (not args.manifest and not args.db and not args.eval):
-        with tempfile.TemporaryDirectory() as tmp:
-            goals, db_path, expected = _demo_fixture(Path(tmp))
+    try:
+        if args.demo or (not args.manifest and not args.db and not args.eval):
+            with tempfile.TemporaryDirectory() as tmp:
+                goals, db_path, expected = _demo_fixture(Path(tmp))
+                orch = BatchProofAgentOrchestrator(max_cycles=args.max_cycles)
+                output["trace"] = orch.run(
+                    goals=goals,
+                    db_path=db_path,
+                    request_id=args.request_id or "bp-demo-run",
+                    expected_issues=expected,
+                    trace_dir=args.trace_dir,
+                )
+        elif args.manifest and args.db:
+            goals = _load_manifest(args.manifest)
             orch = BatchProofAgentOrchestrator(max_cycles=args.max_cycles)
             output["trace"] = orch.run(
                 goals=goals,
-                db_path=db_path,
-                request_id=args.request_id or "bp-demo-run",
-                expected_issues=expected,
+                db_path=args.db,
+                request_id=args.request_id,
                 trace_dir=args.trace_dir,
             )
-    elif args.manifest and args.db:
-        goals = batchproof.loads(Path(args.manifest).read_text(encoding="utf8"))
-        orch = BatchProofAgentOrchestrator(max_cycles=args.max_cycles)
-        output["trace"] = orch.run(
-            goals=goals,
-            db_path=args.db,
-            request_id=args.request_id,
-            trace_dir=args.trace_dir,
-        )
+    except (ValueError, OSError) as exc:
+        print(json.dumps({"error": str(exc)}, indent=2))
+        return 2
 
     if args.eval:
         output["evaluation"] = run_evaluations()
 
     print(json.dumps(output, indent=2))
+    if "trace" in output:
+        return _status_exit(output["trace"].get("final_verdict", {}).get("status"))
+    if args.eval:
+        evaluation = output["evaluation"]
+        return 0 if evaluation["cases_passed"] == evaluation["cases_run"] else 1
     return 0
 
 

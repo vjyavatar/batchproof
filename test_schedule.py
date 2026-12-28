@@ -109,7 +109,7 @@ class OptionalDailyScheduleTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertTrue(json.loads(schedule.read_text(encoding="utf8"))["enabled"])
             rc = harness_main(["--run-scheduled", "--schedule-file", str(schedule), "--manifest", str(manifest), "--db", str(db_path), "--trace-dir", str(tmp_path / "traces")])
-            self.assertEqual(rc, 0)
+            self.assertEqual(rc, 1)
             self.assertTrue(any((tmp_path / "traces").glob("batchproof-*.json")))
             rc = harness_main(["--disable-daily-schedule", "--schedule-file", str(schedule)])
             self.assertEqual(rc, 0)
@@ -118,7 +118,7 @@ class OptionalDailyScheduleTests(unittest.TestCase):
     def test_on_demand_harness_demo_still_runs_without_enabling_schedule(self):
         with tempfile.TemporaryDirectory() as tmp:
             rc = harness_main(["--demo", "--trace-dir", tmp])
-            self.assertEqual(rc, 0)
+            self.assertEqual(rc, 1)
 
 
 class DailyTokenUsageDashboardTests(unittest.TestCase):

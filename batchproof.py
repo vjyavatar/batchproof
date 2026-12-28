@@ -30,6 +30,21 @@ def validate(row):
         raise ValueError("only string, integer and boolean fields are supported")
 
 
+def validate_manifest(goals):
+    """Reject empty, duplicate, pending, mixed-run, or malformed manifests."""
+    if type(goals) is not list or not goals:
+        raise ValueError("provide a nonempty manifest")
+    targets = {}
+    for goal in goals:
+        validate(goal)
+        if goal["id"] in targets or goal["state"] == "pending":
+            raise ValueError("duplicate id or nonterminal goal")
+        targets[goal["id"]] = goal.copy()
+    if len({g["run"] for g in targets.values()}) != 1:
+        raise ValueError("use one run per manifest")
+    return targets
+
+
 def compare(goal, rows):
     if type(rows) is not list:
         return "invalid"
@@ -44,28 +59,22 @@ def compare(goal, rows):
         return "invalid"
     if actual["id"] != goal["id"] or actual["run"] != goal["run"]:
         return "wrong_scope"
+    # A waiting row is unfinished evidence. Do not treat in-progress fields as a final conflict.
+    if actual["state"] == "pending":
+        return "pending"
     if any(type(actual.get(k)) is not type(v) or actual[k] != v
            for k, v in goal.items() if k != "state"):
         return "conflict"
     if actual["state"] == goal["state"]:
         return "verified"
-    return "pending" if actual["state"] == "pending" else "conflict"
+    return "conflict"
 
 
 def verify(goals, read, *, rounds=3, delay=0.1, planner=None, final_snapshot=None):
     """read(run, id) returns all matching rows. planner may reorder retries."""
-    if type(goals) is not list or not goals:
-        raise ValueError("provide a nonempty manifest")
     if type(rounds) is not int or not 1 <= rounds <= 10 or not 0 <= delay <= 60:
         raise ValueError("invalid polling limits")
-    targets = {}
-    for goal in goals:
-        validate(goal)
-        if goal["id"] in targets or goal["state"] == "pending":
-            raise ValueError("duplicate id or nonterminal goal")
-        targets[goal["id"]] = goal.copy()
-    if len({g["run"] for g in targets.values()}) != 1:
-        raise ValueError("use one run per manifest")
+    targets = validate_manifest(goals)
     goals_run = next(iter(targets.values()))["run"]
     history = {key: [] for key in targets}
     queue = list(targets)

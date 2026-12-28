@@ -8,7 +8,8 @@ test("duplicate IDs, empty batches and unsafe integers fail before reads",async(
 })
 test("compare scope, types and cardinality",async()=>{
   for (const [rows,issue] of [[[],"missing"],[[goal,goal],"duplicate"],[null,"invalid"],
-    [[{...goal,run:"x"}],"wrong_scope"],[[{...goal,count:true}],"conflict"]])
+    [[{...goal,run:"x"}],"wrong_scope"],[[{...goal,count:true}],"conflict"],
+    [[{...goal,state:"pending",count:2}],"pending"]])
     assert.equal((await verify([goal],()=>rows,{delay:0})).review.a,issue)
 })
 test("only retry uncertain reads, including special keys",async()=>{
