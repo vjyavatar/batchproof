@@ -98,7 +98,8 @@ class AIGateway:
         now = time.time()
         self._check_auth(token)
         route = self._check_route(model)
-        cache_key = hashlib.sha256(f"{model}|{purpose}|{prompt}".encode("utf8")).hexdigest()
+        request = json.dumps([model, purpose, prompt, json_format if route == "ollama" else None])
+        cache_key = hashlib.sha256(request.encode("utf8")).hexdigest()
         in_tok = self._estimate_tokens(prompt)
 
         if cache_key in self._cache:

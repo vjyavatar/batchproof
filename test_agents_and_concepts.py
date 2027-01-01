@@ -43,6 +43,22 @@ class BatchProofAgentConceptTests(unittest.TestCase):
             self.assertGreater(trace["inference_economics"]["cache_hits"], 0)  # cycle 2 hits cache
             self.assertEqual(len(list_traces(trace_dir)), 1)
 
+    def test_reused_orchestrator_reports_current_verified_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "outcomes.sqlite3"
+            with closing(sqlite3.connect(db_path)) as db:
+                db.execute("CREATE TABLE outcomes(run TEXT, id TEXT, state TEXT)")
+                db.executemany("INSERT INTO outcomes VALUES (?,?,?)", [
+                    ("r1", "a", "sent"), ("r2", "a", "sent"), ("r2", "b", "sent")])
+                db.commit()
+            orch = BatchProofAgentOrchestrator()
+            for run, ids in (("r1", "a"), ("r2", "ab")):
+                trace = orch.run(
+                    goals=[{"run": run, "id": i, "state": "sent"} for i in ids],
+                    db_path=db_path, request_id=run, trace_dir=Path(tmp) / "traces")
+                summary = trace["steps"][-1]["output_summary"]
+                self.assertEqual(summary["summary"], f"APPROVE_VERIFIED: verified={len(ids)}/{len(ids)}")
+
     def test_ai_gateway_auth_route_rate_limit_and_cache(self):
         gw = AIGateway(api_key="secret", max_calls_per_minute=2)
         with self.assertRaises(GatewayAuthError):

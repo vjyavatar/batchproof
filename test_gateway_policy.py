@@ -37,3 +37,22 @@ class GatewayPolicyTests(unittest.TestCase):
         gateway = AIGateway(allowed_models=())
         self.assertEqual(gateway.invoke(prompt="example", deterministic_fn=str.upper)["text"], "EXAMPLE")
         self.call.assert_not_called()
+
+    def test_cache_respects_requested_format(self):
+        gateway = AIGateway(allow_ollama=True, allowed_models=("local",), cost_per_1k_input_usd=1)
+        self.call.side_effect = ["plain", '{"ok":true}']
+        plain, structured, repeated = [
+            gateway.invoke(model="local", prompt="status", json_format=mode)
+            for mode in (False, True, True)
+        ]
+        self.assertEqual([x["cache"] for x in (plain, structured, repeated)], ["miss", "miss", "hit"])
+        self.assertEqual(structured["text"], '{"ok":true}')
+        self.assertEqual(repeated["text"], structured["text"])
+        self.assertEqual(repeated["meta"]["cost_usd"], 0)
+        self.assertEqual(self.call.call_count, 2)
+
+    def test_cache_preserves_field_boundaries(self):
+        gateway = AIGateway()
+        gateway.invoke(purpose="review|refund", prompt="status", deterministic_fn=str.upper)
+        result = gateway.invoke(purpose="review", prompt="refund|status", deterministic_fn=str.upper)
+        self.assertEqual(result["text"], "REFUND|STATUS")
