@@ -11,14 +11,18 @@ from mcp.server.fastmcp.exceptions import ToolError
 from batchproof import verify
 from batchproof_obg import check
 from hosted.server import mcp
-from obg import operations, settlement
+from obg import __version__ as obg_version, operations, settlement
 from obg.engine import Config, Engine, RULES
 from obg.ops_examples import cases, observation
 from obg.scenarios import catalog
 
 
 NOW = 1_700_000_000
-COMMERCE = {
+# Keep expectations independent of the runtime rule registry.
+# The hosted 0.8.1 contract predates aggregate payment discrepancies.
+TOTAL_RULES = set() if obg_version == "0.8.1" else {"payment_total_mismatch"}
+DUPLICATE_RULES = {"duplicate_payment"} | TOTAL_RULES
+COMMERCE = TOTAL_RULES | {
     "amount_mismatch", "duplicate_payment", "cancelled_paid", "fulfilment_delay",
     "missing_order", "missing_prepaid_payment", "refund_integrity", "refund_without_payment",
 }
@@ -82,7 +86,7 @@ class CommerceTests(unittest.TestCase):
         self.event("payment.refunded", "unknown", "orphan", 500)
         self.event("payment.succeeded", "absent", "paid-alone", 1200)
         self.assertEqual(self.active(), {"amount_mismatch", "cancelled_paid",
-                                         "duplicate_payment", "refund_integrity"})
+                                         "duplicate_payment", "refund_integrity"} | TOTAL_RULES)
         for source in ("payments", "orders"):
             self.engine.ingest(dict(id="coverage-"+source, kind="source.coverage",
                                     source=source, object_id=source, ref=source, occurred=NOW), NOW)
@@ -129,6 +133,19 @@ class CommerceTests(unittest.TestCase):
                 tested.update(actual)
         self.assertEqual(tested, set(settlement.SETTLEMENT_RULES))
 
+    def test_split_capture_total_is_independent_of_duplicate_review(self):
+        self.event("order.created", "split", "order", 1200)
+        self.event("payment.succeeded", "split", "first", 900)
+        self.event("payment.succeeded", "split", "second", 300)
+        # Equal totals alone do not prove that a split was authorized.
+        self.assertEqual(self.active(), {"duplicate_payment"})
+        self.event("payment.succeeded", "split", "extra", 50, NOW+1)
+        self.assertEqual(self.active(NOW+1), DUPLICATE_RULES)
+        if TOTAL_RULES:
+            row = next(r for r in self.engine.scan(NOW+1)["incidents"]
+                       if r["rule"] == "payment_total_mismatch")
+            self.assertEqual((row["amount"], row["currency"]), (50, "USD"))
+
     def test_late_payment_replay_vs_changed_evidence(self):
         order = self.event("order.created", "mug", "order", 1200)
         payment = self.event("payment.succeeded", "mug", "first", 1200)
@@ -136,7 +153,7 @@ class CommerceTests(unittest.TestCase):
         self.engine.ingest(dict(payment, id="other-delivery"), NOW)
         self.assertEqual(self.active(), set())
         self.event("payment.succeeded", "mug", "second", 1200, NOW+1)
-        self.assertEqual(self.active(NOW+1), {"duplicate_payment"})
+        self.assertEqual(self.active(NOW+1), DUPLICATE_RULES)
         key = "duplicate_payment:mug"
         self.assertTrue(self.engine.review(key, NOW+2))
         prior = next(i for i in self.engine.scan(NOW+3)["incidents"] if i["id"] == key)
@@ -190,8 +207,10 @@ class SandboxTests(unittest.IsolatedAsyncioTestCase):
                 result = await call("openbusinessguard_demo", scenario=case)
                 self.assertIs(result["synthetic"], True)
                 self.assertEqual(result["provider_actions"], 0)
-                self.assertEqual([r["rule"] for r in result["findings"]],
-                                 [] if case == "matched" else [case])
+                expected = [] if case == "matched" else [case]
+                if case == "duplicate_payment":
+                    expected = DUPLICATE_RULES
+                self.assertCountEqual([r["rule"] for r in result["findings"]], expected)
             with self.assertRaises(ToolError):
                 await call("openbusinessguard_demo", scenario="live")
             with self.assertRaises(ToolError):
