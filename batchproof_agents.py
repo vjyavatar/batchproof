@@ -277,7 +277,12 @@ class ReviewLeadAgent(BaseAgent):
             gw = gateway.invoke(
                 model=ctx["model"],
                 purpose="review_lead_verdict",
-                prompt=json.dumps({"cycle": cycle, "status": report["status"], "issues": Counter(report["review"].values()), "qa": qa["passed"], "rubric": ev["rubric_score"]}, sort_keys=True),
+                prompt=json.dumps({
+                    "cycle": cycle, "status": report["status"], "decision": decision,
+                    "verified": report["verified"], "total": report["total"],
+                    "issues": Counter(report["review"].values()),
+                    "qa": qa["passed"], "rubric": ev["rubric_score"],
+                }, sort_keys=True),
                 deterministic_fn=lambda _: f"{decision}: verified={report['verified']}/{report['total']}",
             )
             return decision, {
