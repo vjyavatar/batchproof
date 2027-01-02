@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 from typing import Annotated, Literal
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
@@ -11,11 +12,25 @@ from starlette.responses import JSONResponse
 from batchproof import verify
 from obg.engine import Engine
 
+
+class SandboxMCP(FastMCP):
+    async def call_tool(self, name, arguments):
+        # FastMCP can decode JSON strings and discard extra fields before
+        # validation. Reject ambiguous evidence before either transformation.
+        if name == "check_batch_indices" and (
+            not isinstance(arguments, dict)
+            or set(arguments) != {"expected_count", "completed"}
+            or not isinstance(arguments["completed"], list)
+        ):
+            raise ToolError("Provide only expected_count and a completed array.")
+        return await super().call_tool(name, arguments)
+
+
 hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME", "localhost")
 hosts = [hostname, "127.0.0.1:*", "localhost:*"]
 security = TransportSecuritySettings(enable_dns_rebinding_protection=True,
     allowed_hosts=hosts, allowed_origins=["https://" + hostname, "https://batchproof.celesys.ai"])
-mcp = FastMCP("BatchProof + OpenBusinessGuard",
+mcp = SandboxMCP("BatchProof + OpenBusinessGuard",
     instructions="Public sandbox. Use synthetic data or anonymous indices only. Never submit credentials or personal data.",
     website_url="https://batchproof.celesys.ai/", host="0.0.0.0",
     port=int(os.getenv("PORT", "8766")), stateless_http=True,
